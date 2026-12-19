@@ -68,7 +68,7 @@ fun SubScreen(
                     .padding(horizontal = m.padding, vertical = if (compact) 8.dp else m.gap),
                 verticalArrangement = Arrangement.spacedBy(if (compact) 10.dp else m.gap),
             ) {
-                if (!compact) TopBar(height = m.topBar)
+                if (!compact) TopBar(height = m.topBar * 0.8f, centerLabel = null)
                 Row(
                     Modifier.fillMaxWidth().height(headerHeight),
                     verticalAlignment = Alignment.CenterVertically,

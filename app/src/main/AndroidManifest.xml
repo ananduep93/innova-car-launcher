@@ -6,9 +6,12 @@
     <!-- GPS speed for the gauge (phase 3). Android 12+ needs COARSE requested together with FINE. -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- Top bar status icons (install-time permissions, no prompt): Wi-Fi connected, Bluetooth on. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <!-- Lets the updater hand a downloaded update to Android's installer (user confirms each one). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-    <!-- No location, storage, contacts or microphone. -->
+    <!-- No storage, contacts, phone or microphone. Now playing uses Notification access (see the service below). -->
 
     <!-- Android 11 package visibility: let us see every app that has a launcher entry. -->
     <queries>
@@ -48,6 +51,18 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Needed only to read media sessions for "now playing" (PLAN.md 7). It never reads notifications.
+             The user switches it on in Android's Notification access page. -->
+        <service
+            android:name=".media.MediaListenerService"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
 
         <receiver
             android:name=".update.InstallResultReceiver"

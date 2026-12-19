@@ -21,14 +21,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ananduep.sportlauncher.data.HomeRole
 import com.ananduep.sportlauncher.data.toast
-import com.ananduep.sportlauncher.media.MediaKeys
+import com.ananduep.sportlauncher.media.MediaListenerService
 import com.ananduep.sportlauncher.ui.apps.AllAppsScreen
 import com.ananduep.sportlauncher.ui.edit.EditShortcutsScreen
 import com.ananduep.sportlauncher.ui.home.HomeScreen
 import com.ananduep.sportlauncher.ui.home.LocationPrompt
+import com.ananduep.sportlauncher.ui.home.MediaAccessPrompt
 import com.ananduep.sportlauncher.ui.home.SetAsHomePrompt
 import com.ananduep.sportlauncher.gps.GpsStatus
-import com.ananduep.sportlauncher.ui.settings.LocationRow
+import com.ananduep.sportlauncher.ui.settings.StatusRow
 import com.ananduep.sportlauncher.ui.settings.SettingsScreen
 import com.ananduep.sportlauncher.ui.theme.SportLauncherTheme
 
@@ -82,6 +83,25 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Android's Notification access page: our app's own switch if the firmware has it, else the list. */
+    fun openNotificationAccess() {
+        vm.setMediaPrompt(false)
+        val detail = Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+            .putExtra(
+                Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
+                MediaListenerService.component(this).flattenToString(),
+            )
+        val list = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+        for (intent in listOf(detail, list)) {
+            try {
+                startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                return
+            } catch (_: Throwable) {
+            }
+        }
+        toast("Open Android Settings > Apps > Special app access > Notification access")
+    }
+
     fun openLocationSettings() {
         try {
             startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -122,6 +142,7 @@ class MainActivity : ComponentActivity() {
                     onRequestLocation = ::requestLocation,
                     onOpenPermissionPage = ::openAppPermissionPage,
                     onOpenLocationSettings = ::openLocationSettings,
+                    onOpenNotificationAccess = ::openNotificationAccess,
                 )
             }
         }
@@ -136,6 +157,7 @@ class MainActivity : ComponentActivity() {
         vm.updates.continueAfterPermission(this)
         vm.checkDefaultHome(this)
         vm.speed.onPermissionChanged() // may have been changed in Android Settings meanwhile
+        vm.nowPlaying.refresh() // Notification access may have just been switched on
         // Debug builds are signed with a different key than releases, so they cannot update to one.
         if (!BuildConfig.DEBUG) vm.updates.autoCheck()
     }
@@ -144,10 +166,12 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         vm.speed.start()
+        vm.nowPlaying.start()
     }
 
     override fun onStop() {
         vm.speed.stop()
+        vm.nowPlaying.stop()
         super.onStop()
     }
 
@@ -167,6 +191,7 @@ private fun LauncherApp(
     onRequestLocation: (fromGauge: Boolean) -> Unit,
     onOpenPermissionPage: () -> Unit,
     onOpenLocationSettings: () -> Unit,
+    onOpenNotificationAccess: () -> Unit,
 ) {
     val context = LocalContext.current
     val screen by vm.screen.collectAsStateWithLifecycle()
@@ -178,6 +203,8 @@ private fun LauncherApp(
     val unit by vm.speedUnit.collectAsStateWithLifecycle()
     val gaugeMax by vm.gaugeMax.collectAsStateWithLifecycle()
     val locationPromptDone by vm.locationPromptDone.collectAsStateWithLifecycle()
+    val nowPlaying by vm.nowPlaying.state.collectAsStateWithLifecycle()
+    val showMediaPrompt by vm.showMediaPrompt.collectAsStateWithLifecycle()
 
     // BACK on the home screen does nothing; on other screens it returns home (from a tile being
     // edited, back to the list of tiles first).
@@ -185,6 +212,7 @@ private fun LauncherApp(
         when {
             screen == Screen.EditShortcuts && vm.editingTile.value != null -> vm.editTile(null)
             screen != Screen.Home -> vm.goHome()
+            showMediaPrompt -> vm.setMediaPrompt(false)
         }
     }
 
@@ -207,10 +235,12 @@ private fun LauncherApp(
                     else -> null
                 },
                 onTileClick = { vm.openTile(context, it) },
-                onPrevious = { MediaKeys.previous(context) },
-                onPlayPause = { MediaKeys.playPause(context) },
-                onNext = { MediaKeys.next(context) },
-                onEditShortcuts = { vm.show(Screen.EditShortcuts) },
+                onTileLongPress = { vm.editTile(it.id) },
+                onPrevious = vm.nowPlaying::previous,
+                onPlayPause = vm.nowPlaying::playPause,
+                onNext = vm.nowPlaying::next,
+                nowPlaying = nowPlaying,
+                onNowPlayingClick = { vm.openNowPlaying(context) },
                 onAllApps = { vm.show(Screen.AllApps) },
                 onOpenSettings = { vm.show(Screen.Settings) },
             )
@@ -230,7 +260,8 @@ private fun LauncherApp(
                     updates = vm.updates,
                     homeDiagnostics = diag,
                     onSetAsHome = onSetAsHome,
-                    location = LocationRow(
+                    onEditShortcuts = { vm.show(Screen.EditShortcuts) },
+                    location = StatusRow(
                         status = when {
                             speedState.status == GpsStatus.NoPermission -> "not allowed. The gauge shows --"
                             speedState.locationOff -> "allowed, but Android's Location switch is off"
@@ -239,6 +270,18 @@ private fun LauncherApp(
                         },
                         buttonLabel = "App permission page",
                         onClick = onOpenPermissionPage,
+                    ),
+                    mediaAccess = StatusRow(
+                        status = if (nowPlaying.hasAccess) {
+                            "on. The Music card shows the song that's playing"
+                        } else {
+                            "off. The Music card shows \"Tap to show now playing\""
+                        },
+                        buttonLabel = "Notification access page",
+                        onClick = onOpenNotificationAccess,
+                        help = if (nowPlaying.hasAccess) null else
+                            "If the switch is greyed out (Android 13 and newer): Android Settings > Apps > " +
+                                "Sport Launcher > ⋮ menu > Allow restricted settings, then try again.",
                     ),
                     speedUnit = unit,
                     onSpeedUnit = vm::setSpeedUnit,
@@ -272,7 +315,10 @@ private fun LauncherApp(
             }
         }
 
-        if (showHomePrompt && screen == Screen.Home) {
+        if (showMediaPrompt && screen == Screen.Home) {
+            // Only after the user taps "Tap to show now playing": never shown on start.
+            MediaAccessPrompt(onOpen = onOpenNotificationAccess, onNotNow = { vm.setMediaPrompt(false) })
+        } else if (showHomePrompt && screen == Screen.Home) {
             SetAsHomePrompt(onSetAsHome = onSetAsHome, onLater = vm::dismissHomePrompt)
         } else if (screen == Screen.Home && locationPromptDone == false &&
             speedState.status == GpsStatus.NoPermission

@@ -17,6 +17,7 @@ import com.ananduep.sportlauncher.data.HomeRole
 import com.ananduep.sportlauncher.data.SettingsStore
 import com.ananduep.sportlauncher.data.SpeedUnit
 import com.ananduep.sportlauncher.gps.SpeedTracker
+import com.ananduep.sportlauncher.media.NowPlayingTracker
 import com.ananduep.sportlauncher.data.TileConfig
 import com.ananduep.sportlauncher.data.TileOverride
 import com.ananduep.sportlauncher.data.startSafely
@@ -55,6 +56,27 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     /** GPS speed for the gauge; MainActivity starts it in onStart and stops it in onStop. */
     val speed = SpeedTracker(app, viewModelScope)
+
+    /** Now playing from media sessions; MainActivity starts it in onStart and stops it in onStop. */
+    val nowPlaying = NowPlayingTracker(app, viewModelScope)
+
+    /** In-app screen explaining Notification access. Shown only when the user taps the bar's hint. */
+    private val _showMediaPrompt = MutableStateFlow(false)
+    val showMediaPrompt: StateFlow<Boolean> = _showMediaPrompt.asStateFlow()
+
+    fun setMediaPrompt(show: Boolean) {
+        _showMediaPrompt.value = show
+    }
+
+    /** Tap on the now-playing text: the app that owns the session, else the Music tile's app. */
+    fun openNowPlaying(context: Context) {
+        if (!nowPlaying.state.value.hasAccess) {
+            _showMediaPrompt.value = true
+            return
+        }
+        if (nowPlaying.openSessionApp()) return
+        tiles.value.firstOrNull { it.id == "music" }?.let { openTile(context, it) }
+    }
 
     val speedUnit: StateFlow<SpeedUnit> =
         store.speedUnit.stateIn(viewModelScope, SharingStarted.Eagerly, SpeedUnit.KMH)
@@ -173,7 +195,10 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** HOME or BACK to the home screen: closes All apps, Settings and Edit shortcuts. */
-    fun goHome() = show(Screen.Home)
+    fun goHome() {
+        _showMediaPrompt.value = false
+        show(Screen.Home)
+    }
 
     fun setDebugPackages(on: Boolean) = _debugPackages.update { on }
 
@@ -257,6 +282,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     override fun onCleared() {
         speed.stop()
+        nowPlaying.stop()
         try {
             getApplication<Application>().unregisterReceiver(packageReceiver)
         } catch (_: Throwable) {

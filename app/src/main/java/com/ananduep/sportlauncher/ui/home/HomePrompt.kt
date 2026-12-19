@@ -51,6 +51,18 @@ fun LocationPrompt(onAllow: () -> Unit, onNotNow: () -> Unit) = FullScreenPrompt
 )
 
 @Composable
+fun MediaAccessPrompt(onOpen: () -> Unit, onNotNow: () -> Unit) = FullScreenPrompt(
+    title = "Show the song that's playing",
+    body = "To show the song title and control the music app, Android needs \"Notification access\" for " +
+        "Sport Launcher. It is used only to see which music app is playing. Your notifications are never " +
+        "read, saved or shown. On the next screen, switch Sport Launcher on, then press Back.",
+    laterLabel = "Not now",
+    actionLabel = "Open Notification access",
+    onAction = onOpen,
+    onLater = onNotNow,
+)
+
+@Composable
 private fun FullScreenPrompt(
     title: String,
     body: String,

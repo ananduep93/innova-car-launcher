@@ -5,6 +5,23 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.text.format.DateFormat
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothManager
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import com.ananduep.sportlauncher.R
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
@@ -46,77 +63,150 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Top bar: wordmark + angled accent lines on the left, clock and date on the right.
- * [onClockLongPress] is null on screens where the clock should not open Settings.
+ * Top bar: wordmark on the left, "Home" in the centre with a red underline, then Bluetooth and Wi-Fi
+ * status and the clock on the right. [onClockLongPress] is null on screens where it should not open
+ * Settings. [centerLabel] null hides the centre label (sub-screens show their own title).
  */
 @Composable
 fun TopBar(
     height: Dp,
     modifier: Modifier = Modifier,
     onClockLongPress: (() -> Unit)? = null,
+    centerLabel: String? = "Home",
 ) {
     val theme = LocalAppTheme.current
-    Row(
+    val status = rememberConnectivity()
+    Box(
         modifier = modifier
             .fillMaxWidth()
             .height(height),
-        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = theme.wordmark,
-            color = theme.textPrimary,
-            fontSize = (height.value * 0.42f).coerceIn(28f, 46f).sp,
-            fontWeight = FontWeight.Black,
-            fontStyle = if (theme.wordmarkItalic) FontStyle.Italic else FontStyle.Normal,
-            letterSpacing = 4.sp,
-        )
-        AccentLines(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight()
-                .padding(horizontal = 16.dp),
-        )
-        Clock(height = height, onLongPress = onClockLongPress)
+        TopBarAccents(Modifier.matchParentSize())
+        Row(
+            modifier = Modifier.align(Alignment.CenterStart),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = theme.wordmark,
+                color = theme.accent,
+                fontSize = (height.value * 0.46f).coerceIn(24f, 40f).sp,
+                fontWeight = FontWeight.Black,
+                fontStyle = if (theme.wordmarkItalic) FontStyle.Italic else FontStyle.Normal,
+                letterSpacing = 3.sp,
+            )
+            SlashMarks(Modifier.padding(start = 10.dp).height(height * 0.42f).width(height * 0.55f))
+        }
+        if (centerLabel != null) {
+            Column(
+                modifier = Modifier.align(Alignment.Center),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Spacer(Modifier.height(height * 0.12f))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        painterResource(R.drawable.ic_tile_home),
+                        contentDescription = null,
+                        tint = theme.textPrimary,
+                        modifier = Modifier.size((height.value * 0.4f).coerceIn(22f, 34f).dp),
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        centerLabel,
+                        color = theme.textPrimary,
+                        fontSize = (height.value * 0.3f).coerceIn(18f, 26f).sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
+                Spacer(Modifier.height(height * 0.1f))
+                Box(
+                    Modifier
+                        .width(height * 1.2f)
+                        .height(3.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(theme.accent),
+                )
+            }
+        }
+        Row(
+            modifier = Modifier.align(Alignment.CenterEnd),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val iconSize = (height.value * 0.36f).coerceIn(20f, 30f).dp
+            if (status.bluetooth) {
+                Icon(
+                    painterResource(R.drawable.ic_tile_bluetooth),
+                    contentDescription = "Bluetooth on",
+                    tint = theme.textPrimary,
+                    modifier = Modifier.size(iconSize),
+                )
+                Spacer(Modifier.width(14.dp))
+            }
+            if (status.wifi) {
+                Icon(
+                    painterResource(R.drawable.ic_wifi),
+                    contentDescription = "Wi-Fi connected",
+                    tint = theme.textPrimary,
+                    modifier = Modifier.size(iconSize),
+                )
+                Spacer(Modifier.width(14.dp))
+            }
+            if (status.bluetooth || status.wifi) {
+                Box(
+                    Modifier
+                        .width(1.dp)
+                        .height(height * 0.45f)
+                        .background(theme.textSecondary.copy(alpha = 0.5f)),
+                )
+                Spacer(Modifier.width(14.dp))
+            }
+            Clock(height = height, onLongPress = onClockLongPress)
+        }
     }
 }
 
-/** Thin red angled lines: three short slashes, then a long line that kinks upward. Static. */
+/** Three short angled red slashes after the wordmark. Static. */
 @Composable
-private fun AccentLines(modifier: Modifier) {
+private fun SlashMarks(modifier: Modifier) {
     val theme = LocalAppTheme.current
     Canvas(modifier) {
-        val stroke = 2.dp.toPx()
-        val midY = size.height * 0.55f
-        val slash = size.height * 0.28f
-        var x = 0f
+        val stroke = 3.dp.toPx()
+        val step = size.width / 3.2f
         repeat(3) { i ->
+            val x = i * step
             drawLine(
-                color = theme.accent.copy(alpha = 1f - i * 0.25f),
-                start = Offset(x + slash * 0.6f, midY - slash),
-                end = Offset(x, midY + slash * 0.2f),
-                strokeWidth = stroke * 1.6f,
+                color = theme.accent.copy(alpha = 1f - i * 0.28f),
+                start = Offset(x + size.height * 0.45f, 0f),
+                end = Offset(x, size.height),
+                strokeWidth = stroke,
                 cap = StrokeCap.Round,
             )
-            x += slash * 0.7f
         }
-        val startX = x + 8.dp.toPx()
-        val kinkX = size.width * 0.78f
+    }
+}
+
+/** Thin red line along the bottom of the bar that rises in a diagonal near the right. Static. */
+@Composable
+private fun TopBarAccents(modifier: Modifier) {
+    val theme = LocalAppTheme.current
+    Canvas(modifier) {
+        val y = size.height - 1.dp.toPx()
+        drawLine(
+            brush = Brush.horizontalGradient(
+                listOf(Color.Transparent, theme.accent.copy(alpha = 0.35f), Color.Transparent),
+            ),
+            start = Offset(0f, y),
+            end = Offset(size.width, y),
+            strokeWidth = 1.dp.toPx(),
+        )
+        val x0 = size.width * 0.70f
         val path = Path().apply {
-            moveTo(startX, midY)
-            lineTo(kinkX, midY)
-            lineTo(kinkX + size.height * 0.25f, midY - size.height * 0.25f)
-            lineTo(size.width, midY - size.height * 0.25f)
+            moveTo(x0, size.height)
+            lineTo(x0 + size.height * 0.9f, 0f)
         }
         drawPath(
-            path = path,
-            color = theme.accent,
-            style = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke, cap = StrokeCap.Round),
-        )
-        drawLine(
-            color = theme.accent.copy(alpha = 0.35f),
-            start = Offset(startX, midY + 5.dp.toPx()),
-            end = Offset(kinkX - 6.dp.toPx(), midY + 5.dp.toPx()),
-            strokeWidth = 1.dp.toPx(),
+            path,
+            brush = Brush.verticalGradient(listOf(theme.accent.copy(alpha = 0.05f), theme.accent.copy(alpha = 0.7f))),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round),
         )
     }
 }
@@ -131,7 +221,6 @@ private fun Clock(height: Dp, onLongPress: (() -> Unit)?) {
     val locale = Locale.getDefault()
     val timeFormat = remember(is24h, locale) { SimpleDateFormat(if (is24h) "HH:mm" else "h:mm", locale) }
     val amPmFormat = remember(locale) { SimpleDateFormat("a", locale) }
-    val dateFormat = remember(locale) { SimpleDateFormat("EEE, MMM d, yyyy", locale) }
     val date = Date(now)
 
     val clickModifier = if (onLongPress != null) {
@@ -144,34 +233,94 @@ private fun Clock(height: Dp, onLongPress: (() -> Unit)?) {
         )
     } else Modifier
 
-    Column(
-        modifier = clickModifier.padding(start = 8.dp),
-        horizontalAlignment = Alignment.End,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Row(verticalAlignment = Alignment.Bottom) {
+    Row(modifier = clickModifier.padding(start = 4.dp), verticalAlignment = Alignment.Bottom) {
+        Text(
+            text = timeFormat.format(date),
+            color = theme.textPrimary,
+            fontSize = (height.value * 0.5f).coerceIn(26f, 44f).sp,
+            fontWeight = FontWeight.Bold,
+            lineHeight = (height.value * 0.52f).coerceIn(28f, 46f).sp,
+        )
+        if (!is24h) {
             Text(
-                text = timeFormat.format(date),
+                text = amPmFormat.format(date).uppercase(locale),
                 color = theme.textPrimary,
-                fontSize = (height.value * 0.5f).coerceIn(32f, 56f).sp,
-                fontWeight = FontWeight.Bold,
-                lineHeight = (height.value * 0.52f).coerceIn(34f, 58f).sp,
+                fontSize = (height.value * 0.24f).coerceIn(14f, 20f).sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(start = 6.dp, bottom = 4.dp),
             )
-            if (!is24h) {
-                Text(
-                    text = amPmFormat.format(date),
-                    color = theme.textSecondary,
-                    fontSize = 16.sp,
-                    modifier = Modifier.padding(start = 6.dp, bottom = 8.dp),
-                )
+        }
+    }
+}
+
+data class Connectivity(val wifi: Boolean = false, val bluetooth: Boolean = false)
+
+/**
+ * Wi-Fi from ConnectivityManager (callback, no polling) and Bluetooth on/off from the adapter,
+ * re-read on resume. Both use install-time permissions only; anything refused just hides the icon.
+ */
+@Composable
+private fun rememberConnectivity(): Connectivity {
+    val context = LocalContext.current
+    var wifi by remember { mutableStateOf(false) }
+    var bt by remember { mutableStateOf(false) }
+
+    fun readBluetooth() {
+        bt = try {
+            context.getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled == true
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    LifecycleResumeEffect(Unit) {
+        readBluetooth()
+        onPauseOrDispose { }
+    }
+
+    DisposableEffect(context) {
+        val cm = context.getSystemService(ConnectivityManager::class.java)
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
+                wifi = caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+            }
+
+            override fun onLost(network: Network) {
+                wifi = false
             }
         }
-        Text(
-            text = dateFormat.format(date),
-            color = theme.textSecondary,
-            fontSize = 16.sp,
-        )
+        val registered = try {
+            cm?.registerDefaultNetworkCallback(callback)
+            cm != null
+        } catch (_: Throwable) {
+            false
+        }
+        val btReceiver = object : BroadcastReceiver() {
+            override fun onReceive(c: Context, i: Intent) = readBluetooth()
+        }
+        try {
+            ContextCompat.registerReceiver(
+                context,
+                btReceiver,
+                IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED),
+                ContextCompat.RECEIVER_EXPORTED,
+            )
+        } catch (_: Throwable) {
+        }
+        onDispose {
+            if (registered) {
+                try {
+                    cm?.unregisterNetworkCallback(callback)
+                } catch (_: Throwable) {
+                }
+            }
+            try {
+                context.unregisterReceiver(btReceiver)
+            } catch (_: Throwable) {
+            }
+        }
     }
+    return Connectivity(wifi = wifi, bluetooth = bt)
 }
 
 /**

@@ -29,90 +29,20 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ananduep.sportlauncher.R
+import com.ananduep.sportlauncher.media.NowPlaying
 import com.ananduep.sportlauncher.ui.theme.LocalAppTheme
 
 /** Minimum size for anything a driver taps. */
 val MinTouch = 76.dp
-
-@Composable
-fun MediaBar(
-    height: Dp,
-    onPrevious: () -> Unit,
-    onPlayPause: () -> Unit,
-    onNext: () -> Unit,
-    onEditShortcuts: () -> Unit,
-    onAllApps: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val buttonSize = if (height < MinTouch) MinTouch else height
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(buttonSize),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        RoundButton(R.drawable.ic_media_prev, "Previous track", buttonSize, onPrevious)
-        RoundButton(R.drawable.ic_media_playpause, "Play or pause", buttonSize, onPlayPause, emphasised = true)
-        RoundButton(R.drawable.ic_media_next, "Next track", buttonSize, onNext)
-        Spacer(Modifier.weight(1f))
-        PillButton(R.drawable.ic_edit, "Edit shortcuts", buttonSize, onEditShortcuts)
-        PillButton(R.drawable.ic_apps, "All apps", buttonSize, onAllApps)
-    }
-}
-
-@Composable
-private fun RoundButton(
-    @DrawableRes icon: Int,
-    description: String,
-    size: Dp,
-    onClick: () -> Unit,
-    emphasised: Boolean = false,
-) {
-    val theme = LocalAppTheme.current
-    PressableSurface(
-        shape = CircleShape,
-        onClick = onClick,
-        label = description,
-        modifier = Modifier.size(size),
-        borderColor = if (emphasised) theme.accent else theme.cardBorder,
-    ) {
-        Icon(
-            painter = painterResource(icon),
-            contentDescription = description,
-            tint = if (emphasised) theme.accent else theme.textPrimary,
-            modifier = Modifier.size(size * 0.42f),
-        )
-    }
-}
-
-@Composable
-private fun PillButton(@DrawableRes icon: Int, label: String, height: Dp, onClick: () -> Unit) {
-    val theme = LocalAppTheme.current
-    PressableSurface(
-        shape = RoundedCornerShape(percent = 50),
-        onClick = onClick,
-        label = label,
-        modifier = Modifier
-            .height(height)
-            .widthIn(min = 170.dp),
-        borderColor = theme.cardBorder,
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 24.dp),
-        ) {
-            Icon(painterResource(icon), contentDescription = null, tint = theme.accent, modifier = Modifier.size(28.dp))
-            Spacer(Modifier.width(12.dp))
-            Text(label, color = theme.textPrimary, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-        }
-    }
-}
 
 /** Dark surface that brightens while pressed. Shared by bar buttons and other screens. */
 @Composable

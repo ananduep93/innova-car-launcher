@@ -47,7 +47,9 @@ fun SettingsScreen(
     updates: UpdateManager,
     homeDiagnostics: String,
     onSetAsHome: () -> Unit,
-    location: LocationRow,
+    onEditShortcuts: () -> Unit,
+    location: StatusRow,
+    mediaAccess: StatusRow,
     speedUnit: SpeedUnit,
     onSpeedUnit: (SpeedUnit) -> Unit,
     gaugeMax: Int,
@@ -70,6 +72,8 @@ fun SettingsScreen(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 SectionTitle("Home screen")
+                Note("Change which app each card and shortcut opens. Tip: long-press a card or shortcut on the home screen.")
+                SettingsButton("Edit shortcuts", onEditShortcuts)
                 Note("Make Sport Launcher the Home screen. Android asks you to confirm.")
                 SettingsButton("Set as Home", onSetAsHome)
                 Note("Switch back to the stock launcher: open the Home app setting and pick the stock Launcher.")
@@ -93,6 +97,11 @@ fun SettingsScreen(
                     selected = gaugeMax,
                     onSelect = onGaugeMax,
                 )
+
+                SectionTitle("Now playing")
+                Note("Notification access: ${mediaAccess.status}")
+                SettingsButton(mediaAccess.buttonLabel, mediaAccess.onClick)
+                mediaAccess.help?.let { Note(it) }
 
                 SectionTitle("About")
                 Text(
@@ -118,8 +127,13 @@ fun SettingsScreen(
     }
 }
 
-/** The Location row in Settings: what the status is and what its button does. */
-data class LocationRow(val status: String, val buttonLabel: String, val onClick: () -> Unit)
+/** A permission row in Settings (Location, Notification access): its status and what its button does. */
+data class StatusRow(
+    val status: String,
+    val buttonLabel: String,
+    val onClick: () -> Unit,
+    val help: String? = null,
+)
 
 @Composable
 private fun SectionTitle(text: String) {
