@@ -1,7 +1,17 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose.compiler)
 }
+
+// Release signing is read from a properties file OUTSIDE the repo. Point to it with the Gradle
+// property `sportLauncherSigning` (e.g. in ~/.gradle/gradle.properties) or the env var
+// SPORT_LAUNCHER_SIGNING. Without it, release builds are produced unsigned.
+val signingPropsFile: File? = (findProperty("sportLauncherSigning") as String? ?: System.getenv("SPORT_LAUNCHER_SIGNING"))
+    ?.let { file(it) }
+    ?.takeIf { it.isFile }
+val signingProps: Properties? = signingPropsFile?.let { f -> Properties().apply { f.inputStream().use { load(it) } } }
 
 android {
     namespace = "com.ananduep.sportlauncher"
@@ -15,8 +25,20 @@ android {
         versionName = "0.1.0-phase1"
     }
 
+    signingConfigs {
+        if (signingProps != null) {
+            create("release") {
+                storeFile = file(signingProps.getProperty("storeFile"))
+                storePassword = signingProps.getProperty("storePassword")
+                keyAlias = signingProps.getProperty("keyAlias")
+                keyPassword = signingProps.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            if (signingProps != null) signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

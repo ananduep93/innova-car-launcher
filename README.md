@@ -26,7 +26,10 @@ No internet permission, no analytics, no Toyota logos or trademarked artwork.
 
 ## Get the APK
 
-- **GitHub:** every push builds a debug APK. Open the repository's **Actions** tab, open the latest
+- **Releases (recommended):** download `sport-launcher-<version>.apk` from the repository's
+  **Releases** page. It is an optimised, signed release build. Later releases use the same key,
+  so they install over the top as updates.
+- **GitHub Actions (test builds):** every push builds a debug APK. Open the repository's **Actions** tab, open the latest
   "Build debug APK" run and download the `sport-launcher-debug-apk` artifact (a zip containing `app-debug.apk`).
 - **On a PC:** `./gradlew assembleDebug` (Windows: `gradlew.bat assembleDebug`). The APK is written to
   `app/build/outputs/apk/debug/app-debug.apk`.
@@ -62,7 +65,15 @@ Use any one of these:
 
 **Never uninstall or disable the stock launcher.** It is your way back.
 
+A debug APK and a release APK are signed with different keys. To switch from one to the other,
+uninstall the old one first (your stock launcher is not affected).
+
 ## Build notes
+
+- Release signing is never stored in this repository. `app/build.gradle.kts` reads a properties file
+  (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`) whose path is given by the Gradle property
+  `sportLauncherSigning` (for example in `~/.gradle/gradle.properties`) or the `SPORT_LAUNCHER_SIGNING`
+  environment variable. Without it, `assembleRelease` produces an unsigned APK.
 
 - Kotlin, Jetpack Compose (Material 3), single module, minSdk 30, targetSdk 34, landscape only.
 - All colours are in `ui/theme/AppTheme.kt`. A second theme only needs a new `AppTheme` value.
