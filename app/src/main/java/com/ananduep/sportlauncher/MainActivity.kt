@@ -36,6 +36,15 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /**
+     * Back from Android's "Install unknown apps" screen (by BACK or HOME): if an update was waiting
+     * for that permission, continue installing it, whichever screen we land on.
+     */
+    override fun onResume() {
+        super.onResume()
+        vm.updates.continueAfterPermission(this)
+    }
+
     /** HOME pressed while we are already in front: always return to the home screen. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)

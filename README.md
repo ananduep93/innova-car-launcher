@@ -40,9 +40,29 @@ Android only accepts an update signed with the same key as the installed app, so
 from one release APK to the next (not from a GitHub Actions debug build). Version 0.1.0 has no updater:
 install 0.1.1 by hand once, and later versions can then update themselves.
 
-**For whoever publishes a release:** the tag must be a higher version number than the installed one
-(for example `v0.1.2`, matching `versionName` in `app/build.gradle.kts`, with `versionCode` raised too),
-and the signed APK must be attached to the release before you click Publish.
+## Publishing a release
+
+The **Release APK** workflow builds the signed APK and attaches it to the GitHub release
+automatically. Nobody uploads APKs by hand.
+
+1. Raise `versionCode` and `versionName` in `app/build.gradle.kts` (for example `0.1.3`) and push.
+2. Push a tag that matches the version exactly: `git tag v0.1.3 && git push origin v0.1.3`.
+   (Or create the release with that tag on the GitHub Releases page.)
+3. The workflow creates the release if needed and attaches `sport-launcher-<version>.apk`.
+   If the tag and `versionName` differ, it stops with an error, because the updater relies on them matching.
+
+To add an APK to an existing release that has none: **Actions > Release APK > Run workflow**, then
+enter the tag.
+
+**One-time setup (repository owner):** under **Settings > Secrets and variables > Actions**, add these
+repository secrets from the release key kept outside this repo:
+
+| Secret | Value |
+|---|---|
+| `SIGNING_KEYSTORE_BASE64` | the keystore file, base64-encoded |
+| `SIGNING_STORE_PASSWORD` | `storePassword` from the signing properties file |
+| `SIGNING_KEY_ALIAS` | `keyAlias` from the signing properties file |
+| `SIGNING_KEY_PASSWORD` | `keyPassword` from the signing properties file |
 
 ## Get the APK
 

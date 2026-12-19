@@ -5,6 +5,8 @@ import android.content.Context
 import com.ananduep.sportlauncher.BuildConfig
 import com.ananduep.sportlauncher.data.toast
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -27,8 +29,11 @@ sealed interface UpdateState {
 /**
  * Checks GitHub for a newer release, downloads its APK and passes it to Android's installer.
  * Checks automatically at most once every [AUTO_CHECK_INTERVAL_MS]; the user can always check by hand.
+ *
+ * One instance per process (see [get]): Android may recreate the launcher's activity (and its
+ * ViewModel) while the user is in the "Install unknown apps" screen, and the pending update must survive that.
  */
-class UpdateManager(private val app: Application, private val scope: CoroutineScope) {
+class UpdateManager private constructor(private val app: Application, private val scope: CoroutineScope) {
 
     private val prefs = app.getSharedPreferences("updates", Context.MODE_PRIVATE)
     private val updatesDir = File(app.cacheDir, "updates")
@@ -113,8 +118,17 @@ class UpdateManager(private val app: Application, private val scope: CoroutineSc
         }
     }
 
-    private companion object {
-        const val KEY_LAST_CHECK = "last_check"
-        const val AUTO_CHECK_INTERVAL_MS = 12L * 60 * 60 * 1000
+    companion object {
+        private const val KEY_LAST_CHECK = "last_check"
+        private const val AUTO_CHECK_INTERVAL_MS = 12L * 60 * 60 * 1000
+
+        @Volatile
+        private var instance: UpdateManager? = null
+
+        fun get(app: Application): UpdateManager =
+            instance ?: synchronized(this) {
+                instance ?: UpdateManager(app, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate))
+                    .also { instance = it }
+            }
     }
 }

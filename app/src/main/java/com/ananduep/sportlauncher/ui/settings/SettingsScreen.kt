@@ -24,7 +24,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ananduep.sportlauncher.update.UpdateManager
 import com.ananduep.sportlauncher.update.UpdateState
@@ -115,11 +114,6 @@ private fun UpdatesSection(updates: UpdateManager, modifier: Modifier = Modifier
     val context = LocalContext.current
     val state by updates.state.collectAsStateWithLifecycle()
 
-    // Back from Android's "Install unknown apps" screen: carry on with the install.
-    LifecycleResumeEffect(state) {
-        updates.continueAfterPermission(context)
-        onPauseOrDispose { }
-    }
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Updates", color = theme.textPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)

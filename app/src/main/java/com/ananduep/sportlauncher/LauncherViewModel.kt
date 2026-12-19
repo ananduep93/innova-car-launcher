@@ -39,7 +39,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     private val iconSizePx = (64 * app.resources.displayMetrics.density).toInt().coerceAtLeast(48)
     private var loadJob: Job? = null
 
-    val updates = UpdateManager(app, viewModelScope)
+    val updates = UpdateManager.get(app)
 
     private val _screen = MutableStateFlow(Screen.Home)
     val screen: StateFlow<Screen> = _screen.asStateFlow()
