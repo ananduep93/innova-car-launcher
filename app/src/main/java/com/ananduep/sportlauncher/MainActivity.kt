@@ -32,6 +32,7 @@ import com.ananduep.sportlauncher.gps.GpsStatus
 import com.ananduep.sportlauncher.ui.settings.StatusRow
 import com.ananduep.sportlauncher.ui.settings.SettingsScreen
 import com.ananduep.sportlauncher.ui.theme.SportLauncherTheme
+import com.ananduep.sportlauncher.update.UpdateState
 
 class MainActivity : ComponentActivity() {
 
@@ -205,6 +206,7 @@ private fun LauncherApp(
     val locationPromptDone by vm.locationPromptDone.collectAsStateWithLifecycle()
     val nowPlaying by vm.nowPlaying.state.collectAsStateWithLifecycle()
     val showMediaPrompt by vm.showMediaPrompt.collectAsStateWithLifecycle()
+    val updateState by vm.updates.state.collectAsStateWithLifecycle()
 
     // BACK on the home screen does nothing; on other screens it returns home (from a tile being
     // edited, back to the list of tiles first).
@@ -226,6 +228,7 @@ private fun LauncherApp(
                 gpsStatus = speedState.status,
                 gaugeHint = when {
                     speedState.status == GpsStatus.NoPermission -> "Tap to allow location"
+                    speedState.status == GpsStatus.NoGps -> "No GPS on this unit"
                     speedState.locationOff -> "Location is off. Tap to turn on"
                     else -> null
                 },
@@ -243,6 +246,7 @@ private fun LauncherApp(
                 onNowPlayingClick = { vm.openNowPlaying(context) },
                 onAllApps = { vm.show(Screen.AllApps) },
                 onOpenSettings = { vm.show(Screen.Settings) },
+                updateAvailable = updateState is UpdateState.Available || updateState is UpdateState.NeedsPermission,
             )
 
             Screen.AllApps -> AllAppsScreen(
@@ -264,6 +268,7 @@ private fun LauncherApp(
                     location = StatusRow(
                         status = when {
                             speedState.status == GpsStatus.NoPermission -> "not allowed. The gauge shows --"
+                            speedState.status == GpsStatus.NoGps -> "allowed, but this unit has no GPS receiver. The gauge shows --"
                             speedState.locationOff -> "allowed, but Android's Location switch is off"
                             speedState.status == GpsStatus.Fix -> "allowed, GPS fix"
                             else -> "allowed, searching for GPS (can take a minute; needs open sky)"

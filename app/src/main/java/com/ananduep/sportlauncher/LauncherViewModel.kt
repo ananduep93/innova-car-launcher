@@ -60,6 +60,19 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     /** Now playing from media sessions; MainActivity starts it in onStart and stops it in onStop. */
     val nowPlaying = NowPlayingTracker(app, viewModelScope)
 
+    /**
+     * True while the GPS gauge shows more than [PARKED_MAX_KMH]. No GPS fix counts as parked, so a
+     * unit without GPS can still open Settings. Used to keep Settings, Edit shortcuts and updates
+     * for when the car is parked.
+     */
+    fun isMoving(): Boolean = (speed.state.value.kmh ?: 0) > PARKED_MAX_KMH
+
+    private val movingCheck: () -> Boolean = ::isMoving
+
+    init {
+        updates.isMoving = movingCheck
+    }
+
     /** In-app screen explaining Notification access. Shown only when the user taps the bar's hint. */
     private val _showMediaPrompt = MutableStateFlow(false)
     val showMediaPrompt: StateFlow<Boolean> = _showMediaPrompt.asStateFlow()
@@ -189,6 +202,12 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun show(screen: Screen) {
+        if ((screen == Screen.Settings || screen == Screen.EditShortcuts) &&
+            _screen.value != screen && isMoving()
+        ) {
+            getApplication<Application>().toast("Available when parked")
+            return
+        }
         _screen.value = screen
         if (screen == Screen.EditShortcuts) refreshTileTargets()
         if (screen != Screen.EditShortcuts) _editingTile.value = null
@@ -231,8 +250,11 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     // ---- Edit shortcuts ----
 
     fun editTile(id: String?) {
+        if (_screen.value != Screen.EditShortcuts) {
+            show(Screen.EditShortcuts)
+            if (_screen.value != Screen.EditShortcuts) return // refused while moving
+        }
         _editingTile.value = id
-        if (_screen.value != Screen.EditShortcuts) show(Screen.EditShortcuts)
     }
 
     fun setTileApp(id: String, app: AppEntry) = updateOverride(id) {
@@ -281,6 +303,9 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
+        // UpdateManager lives for the whole process; don't keep this ViewModel alive through it
+        // (unless a newer ViewModel has already put in its own check).
+        if (updates.isMoving === movingCheck) updates.isMoving = { false }
         speed.stop()
         nowPlaying.stop()
         try {
@@ -291,6 +316,9 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     companion object {
+        /** Above this GPS speed the car counts as moving (PLAN.md 9: parked-only screens). */
+        const val PARKED_MAX_KMH = 5
+
         const val MAX_LABEL = 16
     }
 }
