@@ -3,6 +3,16 @@ package com.ananduep.sportlauncher.ui.home
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.clip
+import com.ananduep.sportlauncher.gps.GpsStatus
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -34,25 +44,42 @@ private const val START_ANGLE = 135f
 private const val SWEEP = 270f
 
 /**
- * Round speed gauge. [speedKmh] null shows "--" (no GPS fix). Phase 1 passes 0.
- * The arc animates briefly when the value changes; nothing animates while it is steady.
+ * Round speed gauge. [speed] is in the unit shown by [unitLabel]; null shows "--" (no GPS fix).
+ * The arc animates for 300 ms when the value changes (at most once a second); nothing animates while
+ * it is steady. [status] colours the GPS dot; [hint] is a small line under the caption, and [onClick]
+ * (when not null) makes the whole gauge tappable, e.g. "Tap to allow location".
  */
 @Composable
 fun SpeedGauge(
-    speedKmh: Int?,
+    speed: Int?,
     modifier: Modifier = Modifier,
     maxKmh: Int = 180,
     unitLabel: String = "KM/H",
     caption: String = "GPS SPEED",
+    status: GpsStatus = GpsStatus.Searching,
+    hint: String? = null,
+    onClick: (() -> Unit)? = null,
 ) {
     val theme = LocalAppTheme.current
+    val speedKmh = speed
     val target = ((speedKmh ?: 0).coerceIn(0, maxKmh)).toFloat() / maxKmh
-    val fraction by animateFloatAsState(targetValue = target, animationSpec = tween(600), label = "gauge")
+    val fraction by animateFloatAsState(targetValue = target, animationSpec = tween(300), label = "gauge")
 
     BoxWithConstraints(
-        modifier = modifier.semantics {
-            contentDescription = if (speedKmh == null) "GPS speed unavailable" else "GPS speed $speedKmh $unitLabel"
-        },
+        modifier = modifier
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClickLabel = hint ?: "Open",
+                        onClick = onClick,
+                    )
+                } else Modifier,
+            )
+            .semantics {
+                contentDescription = if (speedKmh == null) "GPS speed unavailable" else "GPS speed $speedKmh $unitLabel"
+            },
         contentAlignment = Alignment.Center,
     ) {
         val diameter = min(maxWidth.value, maxHeight.value).dp
@@ -134,16 +161,51 @@ fun SpeedGauge(
                     letterSpacing = 2.sp,
                 )
             }
-            Text(
-                text = caption,
-                color = theme.accent,
-                fontSize = (diameter.value * 0.05f).coerceAtLeast(11f).sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 2.sp,
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .offset(y = -(diameter * 0.1f)),
-            )
+                    .offset(y = -(diameter * 0.07f)),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = caption,
+                        color = theme.accent,
+                        fontSize = (diameter.value * 0.05f).coerceAtLeast(11f).sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 2.sp,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    val dot = when (status) {
+                        GpsStatus.Fix -> GpsGreen
+                        GpsStatus.Searching -> GpsGrey
+                        GpsStatus.NoPermission -> theme.accent
+                    }
+                    Box(
+                        Modifier
+                            .size((diameter.value * 0.035f).coerceIn(8f, 14f).dp)
+                            .clip(CircleShape)
+                            .background(dot)
+                            .semantics {
+                                contentDescription = when (status) {
+                                    GpsStatus.Fix -> "GPS fix"
+                                    GpsStatus.Searching -> "Searching for GPS"
+                                    GpsStatus.NoPermission -> "Location permission off"
+                                }
+                            },
+                    )
+                }
+                if (hint != null) {
+                    Text(
+                        text = hint,
+                        color = theme.textSecondary,
+                        fontSize = (diameter.value * 0.04f).coerceAtLeast(11f).sp,
+                    )
+                }
+            }
         }
     }
 }
+
+private val GpsGreen = androidx.compose.ui.graphics.Color(0xFF2ECC71)
+private val GpsGrey = androidx.compose.ui.graphics.Color(0xFF7A7F87)

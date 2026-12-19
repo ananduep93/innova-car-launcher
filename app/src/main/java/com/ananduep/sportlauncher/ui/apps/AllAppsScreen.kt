@@ -47,7 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ananduep.sportlauncher.R
 import com.ananduep.sportlauncher.data.AppEntry
-import com.ananduep.sportlauncher.ui.common.CarbonBackground
+import com.ananduep.sportlauncher.ui.common.SubScreen
 import com.ananduep.sportlauncher.ui.home.MinTouch
 import com.ananduep.sportlauncher.ui.home.PressableSurface
 import com.ananduep.sportlauncher.ui.home.TopBar
@@ -66,95 +66,67 @@ fun AllAppsScreen(
     onBack: () -> Unit,
 ) {
     val theme = LocalAppTheme.current
-    CarbonBackground(Modifier.fillMaxSize()) {
-        BoxWithConstraints(
-            Modifier
-                .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.safeDrawing),
-        ) {
-            val m = homeMetrics(maxWidth, maxHeight)
-            Column(
-                Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = m.padding, vertical = m.gap),
-                verticalArrangement = Arrangement.spacedBy(m.gap),
+    SubScreen(
+        title = if (loaded) "All apps (${apps.size})" else "All apps",
+        backLabel = "Home",
+        onBack = onBack,
+        actions = {
+            // Debug toggle: the whole row is the touch target, not just the small switch.
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .height(MinTouch)
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(role = Role.Switch) { onDebugChange(!debugPackages) }
+                    .padding(horizontal = 12.dp),
             ) {
-                TopBar(height = m.topBar)
-
-                Row(
-                    Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    PressableSurface(
-                        shape = RoundedCornerShape(percent = 50),
-                        onClick = onBack,
-                        label = "Back to home",
-                        modifier = Modifier
-                            .height(MinTouch)
-                            .width(150.dp),
-                    ) {
-                        Text("‹  Home", color = theme.textPrimary, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-                    }
-                    Spacer(Modifier.width(20.dp))
-                    Text(
-                        text = if (loaded) "All apps (${apps.size})" else "All apps",
-                        color = theme.textPrimary,
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f),
-                    )
-                    // Debug toggle: the whole row is the touch target, not just the small switch.
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .height(MinTouch)
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable(role = Role.Switch) { onDebugChange(!debugPackages) }
-                            .padding(horizontal = 12.dp),
-                    ) {
-                        Text("Debug: list apps", color = theme.textSecondary, fontSize = 15.sp)
-                        Spacer(Modifier.width(10.dp))
-                        Switch(
-                            checked = debugPackages,
-                            onCheckedChange = onDebugChange,
-                            colors = SwitchDefaults.colors(
-                                checkedTrackColor = theme.accent,
-                                checkedThumbColor = theme.textPrimary,
-                                uncheckedTrackColor = theme.card,
-                                uncheckedThumbColor = theme.textSecondary,
-                                uncheckedBorderColor = theme.cardBorder,
-                            ),
-                        )
-                    }
-                }
-
-                if (!loaded) {
-                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        Text("Loading apps…", color = theme.textSecondary, fontSize = 18.sp)
-                    }
-                } else if (apps.isEmpty()) {
-                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        Text("No apps found", color = theme.textSecondary, fontSize = 18.sp)
-                    }
-                } else {
-                    LazyVerticalGrid(
-                        columns = GridCells.Fixed(6),
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth(),
-                        contentPadding = PaddingValues(bottom = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(m.gap),
-                        verticalArrangement = Arrangement.spacedBy(m.gap),
-                    ) {
-                        items(apps, key = { it.key }) { app ->
-                            AppCell(app = app, showPackage = debugPackages, onClick = { onAppClick(app) })
-                        }
-                    }
+                Text("Debug: list apps", color = theme.textSecondary, fontSize = 15.sp)
+                Spacer(Modifier.width(10.dp))
+                Switch(
+                    checked = debugPackages,
+                    onCheckedChange = onDebugChange,
+                    colors = SwitchDefaults.colors(
+                        checkedTrackColor = theme.accent,
+                        checkedThumbColor = theme.textPrimary,
+                        uncheckedTrackColor = theme.card,
+                        uncheckedThumbColor = theme.textSecondary,
+                        uncheckedBorderColor = theme.cardBorder,
+                    ),
+                )
+            }
+        },
+    ) { size ->
+        if (!loaded) {
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Text("Loading apps…", color = theme.textSecondary, fontSize = 18.sp)
+            }
+        } else if (apps.isEmpty()) {
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Text("No apps found", color = theme.textSecondary, fontSize = 18.sp)
+            }
+        } else {
+            LazyVerticalGrid(
+                columns = appGridColumns(size.compact),
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentPadding = PaddingValues(bottom = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(size.metrics.gap),
+                verticalArrangement = Arrangement.spacedBy(size.metrics.gap),
+            ) {
+                items(apps, key = { it.key }) { app ->
+                    AppCell(app = app, showPackage = debugPackages, onClick = { onAppClick(app) })
                 }
             }
         }
     }
 }
+
+/**
+ * Car screen: 6 columns (PLAN.md). Short phone screens: more, smaller columns so at least two rows of
+ * icons fit, each still well over 48 dp wide.
+ */
+fun appGridColumns(compact: Boolean): GridCells = if (compact) GridCells.Adaptive(104.dp) else GridCells.Fixed(6)
 
 @Composable
 internal fun AppCell(app: AppEntry, showPackage: Boolean, onClick: () -> Unit) {

@@ -4,8 +4,10 @@ import android.content.Context
 import android.util.Log
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -42,6 +44,20 @@ class SettingsStore(context: Context) {
         p[DISCOVERED]?.let(::parseDiscovered) ?: emptyMap()
     }
 
+    val speedUnit: Flow<SpeedUnit> = prefs.map { SpeedUnit.fromKey(it[SPEED_UNIT]) }
+
+    /** Gauge maximum in the chosen unit: 120, 180 or 240. */
+    val gaugeMax: Flow<Int> = prefs.map { p -> p[GAUGE_MAX]?.takeIf { it in GAUGE_MAX_CHOICES } ?: 180 }
+
+    /** True once the location prompt was answered (Allow or Not now), so it never shows again by itself. */
+    val locationPromptDone: Flow<Boolean> = prefs.map { it[LOCATION_PROMPT_DONE] ?: false }
+
+    suspend fun setSpeedUnit(unit: SpeedUnit) = store.edit { it[SPEED_UNIT] = unit.key }
+
+    suspend fun setGaugeMax(max: Int) = store.edit { if (max in GAUGE_MAX_CHOICES) it[GAUGE_MAX] = max }
+
+    suspend fun setLocationPromptDone() = store.edit { it[LOCATION_PROMPT_DONE] = true }
+
     suspend fun saveTileOverride(tileId: String, override: TileOverride) {
         store.edit { p ->
             if (override.isEmpty) p.remove(tileKey(tileId)) else p[tileKey(tileId)] = toJson(override)
@@ -63,6 +79,9 @@ class SettingsStore(context: Context) {
     private companion object {
         const val TAG = "SettingsStore"
         val DISCOVERED = stringPreferencesKey("discovered_apps")
+        val SPEED_UNIT = stringPreferencesKey("speed_unit")
+        val GAUGE_MAX = intPreferencesKey("gauge_max")
+        val LOCATION_PROMPT_DONE = booleanPreferencesKey("location_prompt_done")
         fun tileKey(id: String) = stringPreferencesKey("tile_$id")
 
         fun toJson(o: TileOverride): String = JSONObject().apply {
@@ -94,5 +113,18 @@ class SettingsStore(context: Context) {
         } catch (t: Throwable) {
             emptyMap()
         }
+    }
+}
+
+val GAUGE_MAX_CHOICES = listOf(120, 180, 240)
+
+enum class SpeedUnit(val key: String, val label: String, val perKmh: Double) {
+    KMH("kmh", "KM/H", 1.0),
+    MPH("mph", "MPH", 0.621371);
+
+    fun fromKmh(kmh: Int): Int = Math.round(kmh * perKmh).toInt()
+
+    companion object {
+        fun fromKey(key: String?): SpeedUnit = entries.firstOrNull { it.key == key } ?: KMH
     }
 }

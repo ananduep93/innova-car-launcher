@@ -3,6 +3,9 @@
 
     <!-- Internet is used ONLY by the in-app updater to read this app's public GitHub releases. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- GPS speed for the gauge (phase 3). Android 12+ needs COARSE requested together with FINE. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <!-- Lets the updater hand a downloaded update to Android's installer (user confirms each one). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- No location, storage, contacts or microphone. -->

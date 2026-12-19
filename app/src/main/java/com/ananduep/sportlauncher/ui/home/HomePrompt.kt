@@ -28,7 +28,37 @@ import com.ananduep.sportlauncher.ui.theme.LocalAppTheme
 
 /** Full-screen "Set Sport Launcher as Home" prompt, shown while we are not the default Home app. */
 @Composable
-fun SetAsHomePrompt(onSetAsHome: () -> Unit, onLater: () -> Unit) {
+fun SetAsHomePrompt(onSetAsHome: () -> Unit, onLater: () -> Unit) = FullScreenPrompt(
+    title = "Set Sport Launcher as Home",
+    body = "So the HOME button opens this screen. Android will ask you to confirm. " +
+        "You can switch back any time in Settings > Open the stock home screen.",
+    laterLabel = "Later",
+    actionLabel = "Set as Home",
+    onAction = onSetAsHome,
+    onLater = onLater,
+)
+
+/** Asked once; after "Not now" only the gauge's "Tap to allow location" hint brings it back. */
+@Composable
+fun LocationPrompt(onAllow: () -> Unit, onNotNow: () -> Unit) = FullScreenPrompt(
+    title = "Allow location so the speed gauge works",
+    body = "Sport Launcher uses GPS only to show your speed on the gauge, and only while this screen is open. " +
+        "Nothing is saved or sent anywhere.",
+    laterLabel = "Not now",
+    actionLabel = "Allow",
+    onAction = onAllow,
+    onLater = onNotNow,
+)
+
+@Composable
+private fun FullScreenPrompt(
+    title: String,
+    body: String,
+    laterLabel: String,
+    actionLabel: String,
+    onAction: () -> Unit,
+    onLater: () -> Unit,
+) {
     val theme = LocalAppTheme.current
     Box(
         Modifier
@@ -45,15 +75,14 @@ fun SetAsHomePrompt(onSetAsHome: () -> Unit, onLater: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             Text(
-                "Set Sport Launcher as Home",
+                title,
                 color = theme.textPrimary,
                 fontSize = 34.sp,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
             )
             Text(
-                "So the HOME button opens this screen. Android will ask you to confirm. " +
-                    "You can switch back any time in Settings > Open the stock home screen.",
+                body,
                 color = theme.textSecondary,
                 fontSize = 19.sp,
                 textAlign = TextAlign.Center,
@@ -62,19 +91,19 @@ fun SetAsHomePrompt(onSetAsHome: () -> Unit, onLater: () -> Unit) {
                 PressableSurface(
                     shape = RoundedCornerShape(18.dp),
                     onClick = onLater,
-                    label = "Later",
+                    label = laterLabel,
                     modifier = Modifier.height(MinTouch + 8.dp).widthIn(min = 220.dp),
                 ) {
-                    Text("Later", color = theme.textPrimary, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+                    Text(laterLabel, color = theme.textPrimary, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
                 }
                 PressableSurface(
                     shape = RoundedCornerShape(18.dp),
-                    onClick = onSetAsHome,
-                    label = "Set as Home",
+                    onClick = onAction,
+                    label = actionLabel,
                     modifier = Modifier.height(MinTouch + 8.dp).widthIn(min = 300.dp),
                     borderColor = theme.accent,
                 ) {
-                    Text("Set as Home", color = theme.accent, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Text(actionLabel, color = theme.accent, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }

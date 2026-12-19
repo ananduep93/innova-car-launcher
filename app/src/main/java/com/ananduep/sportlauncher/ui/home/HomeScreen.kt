@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.ananduep.sportlauncher.data.TileConfig
+import com.ananduep.sportlauncher.gps.GpsStatus
 import com.ananduep.sportlauncher.ui.common.CarbonBackground
 
 /** Sizes derived from the area Android actually gives us (after system bars), not from 1280x720. */
@@ -31,7 +32,12 @@ fun homeMetrics(width: Dp, height: Dp): HomeMetrics = HomeMetrics(
 @Composable
 fun HomeScreen(
     tiles: List<TileConfig>,
-    speedKmh: Int?,
+    speed: Int?,
+    gaugeMax: Int,
+    speedUnitLabel: String,
+    gpsStatus: GpsStatus,
+    gaugeHint: String?,
+    onGaugeClick: (() -> Unit)?,
     onTileClick: (TileConfig) -> Unit,
     onPrevious: () -> Unit,
     onPlayPause: () -> Unit,
@@ -62,7 +68,12 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.spacedBy(m.gap * 1.5f),
                 ) {
                     SpeedGauge(
-                        speedKmh = speedKmh,
+                        speed = speed,
+                        maxKmh = gaugeMax,
+                        unitLabel = speedUnitLabel,
+                        status = gpsStatus,
+                        hint = gaugeHint,
+                        onClick = onGaugeClick,
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight(),

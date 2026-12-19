@@ -56,7 +56,7 @@ import com.ananduep.sportlauncher.data.TileConfig
 import com.ananduep.sportlauncher.data.TileIcon
 import com.ananduep.sportlauncher.data.TileOverride
 import com.ananduep.sportlauncher.ui.apps.AppCell
-import com.ananduep.sportlauncher.ui.common.CarbonBackground
+import com.ananduep.sportlauncher.ui.common.SubScreen
 import com.ananduep.sportlauncher.ui.home.MinTouch
 import com.ananduep.sportlauncher.ui.home.PressableSurface
 import com.ananduep.sportlauncher.ui.home.TopBar
@@ -84,55 +84,29 @@ fun EditShortcutsScreen(
     onReset: (String) -> Unit,
     onBack: () -> Unit,
 ) {
-    val theme = LocalAppTheme.current
     val editing = tiles.firstOrNull { it.id == editingId }
-    CarbonBackground(Modifier.fillMaxSize()) {
-        BoxWithConstraints(
-            Modifier
-                .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.safeDrawing),
-        ) {
-            val m = homeMetrics(maxWidth, maxHeight)
-            Column(
-                Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = m.padding, vertical = m.gap),
-                verticalArrangement = Arrangement.spacedBy(m.gap),
-            ) {
-                TopBar(height = m.topBar)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    HeaderButton(
-                        text = if (editing == null) "‹  Home" else "‹  All tiles",
-                        onClick = { if (editing == null) onBack() else onEdit(null) },
-                    )
-                    Spacer(Modifier.width(20.dp))
-                    Text(
-                        if (editing == null) "Edit shortcuts: tap a tile to change it" else "Edit tile: ${editing.label}",
-                        color = theme.textPrimary,
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                if (editing == null) {
-                    TileList(tiles, overrides, targets, onEdit, Modifier.weight(1f))
-                } else {
-                    TileEditor(
-                        tile = editing,
-                        isCustomised = overrides[editing.id]?.isEmpty == false,
-                        target = targets[editing.id],
-                        apps = apps,
-                        appsLoaded = appsLoaded,
-                        onPickApp = { onPickApp(editing.id, it) },
-                        onPickIcon = { onPickIcon(editing.id, it) },
-                        onRename = { onRename(editing.id, it) },
-                        onReset = { onReset(editing.id) },
-                        onDone = { onEdit(null) },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
+    SubScreen(
+        title = if (editing == null) "Edit shortcuts: tap a tile to change it" else "Edit tile: ${editing.label}",
+        backLabel = if (editing == null) "Home" else "All tiles",
+        onBack = { if (editing == null) onBack() else onEdit(null) },
+    ) { size ->
+        if (editing == null) {
+            TileList(tiles, overrides, targets, onEdit, size.compact, Modifier.weight(1f))
+        } else {
+            TileEditor(
+                tile = editing,
+                isCustomised = overrides[editing.id]?.isEmpty == false,
+                target = targets[editing.id],
+                apps = apps,
+                appsLoaded = appsLoaded,
+                compact = size.compact,
+                onPickApp = { onPickApp(editing.id, it) },
+                onPickIcon = { onPickIcon(editing.id, it) },
+                onRename = { onRename(editing.id, it) },
+                onReset = { onReset(editing.id) },
+                onDone = { onEdit(null) },
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 }
@@ -143,12 +117,14 @@ private fun TileList(
     overrides: Map<String, TileOverride>,
     targets: Map<String, String?>,
     onEdit: (String) -> Unit,
+    compact: Boolean,
     modifier: Modifier,
 ) {
     val theme = LocalAppTheme.current
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    val gap = if (compact) 10.dp else 16.dp
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(gap)) {
         tiles.chunked(3).forEach { row ->
-            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
                 row.forEach { tile ->
                     val target = targets[tile.id]
                     PressableSurface(
@@ -159,16 +135,16 @@ private fun TileList(
                         borderColor = theme.accent.copy(alpha = 0.55f),
                     ) {
                         Row(
-                            Modifier.fillMaxSize().padding(horizontal = 20.dp),
+                            Modifier.fillMaxSize().padding(horizontal = if (compact) 14.dp else 20.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Icon(
                                 painterResource(tile.iconRes),
                                 contentDescription = null,
                                 tint = theme.accent,
-                                modifier = Modifier.size(56.dp),
+                                modifier = Modifier.size(if (compact) 40.dp else 56.dp),
                             )
-                            Spacer(Modifier.width(18.dp))
+                            Spacer(Modifier.width(if (compact) 12.dp else 18.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(tile.label, color = theme.textPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(
@@ -203,6 +179,7 @@ private fun TileEditor(
     target: String?,
     apps: List<AppEntry>,
     appsLoaded: Boolean,
+    compact: Boolean,
     onPickApp: (AppEntry) -> Unit,
     onPickIcon: (TileIcon) -> Unit,
     onRename: (String) -> Unit,
@@ -232,10 +209,10 @@ private fun TileEditor(
         // Left: preview, name, reset, done.
         Column(
             Modifier
-                .width(340.dp)
+                .width(if (compact) 280.dp else 340.dp)
                 .fillMaxHeight()
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 14.dp),
         ) {
             Row(
                 Modifier
@@ -243,10 +220,10 @@ private fun TileEditor(
                     .clip(CardShape)
                     .background(theme.card)
                     .border(1.dp, theme.accent.copy(alpha = 0.55f), CardShape)
-                    .padding(16.dp),
+                    .padding(if (compact) 10.dp else 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(painterResource(tile.iconRes), null, tint = theme.accent, modifier = Modifier.size(52.dp))
+                Icon(painterResource(tile.iconRes), null, tint = theme.accent, modifier = Modifier.size(if (compact) 36.dp else 52.dp))
                 Spacer(Modifier.width(14.dp))
                 Column {
                     Text(tile.label, color = theme.textPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -279,24 +256,24 @@ private fun TileEditor(
                 modifier = Modifier.fillMaxWidth(),
             )
             if (name.trim() != tile.label && name.isNotBlank()) {
-                WideButton("Save name", saveName)
+                WideButton("Save name", saveName, compact = compact)
             }
-            WideButton(if (isCustomised) "Reset to default" else "Reset to default (not changed)", onReset)
-            WideButton("Done", { saveName(); onDone() }, strong = true)
+            WideButton("Reset to default", onReset, compact = compact)
+            WideButton("Done", { saveName(); onDone() }, strong = true, compact = compact)
         }
 
         // Right: app or icon picker.
-        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                TabButton("Pick app", tab == EditTab.App) { tab = EditTab.App }
-                TabButton("Pick icon", tab == EditTab.Icon) { tab = EditTab.Icon }
+                TabButton("Pick app", tab == EditTab.App, compact) { tab = EditTab.App }
+                TabButton("Pick icon", tab == EditTab.Icon, compact) { tab = EditTab.Icon }
             }
             when (tab) {
                 EditTab.App -> when {
                     !appsLoaded -> CenterNote("Loading apps…")
                     apps.isEmpty() -> CenterNote("No apps found")
                     else -> LazyVerticalGrid(
-                        columns = GridCells.Fixed(5),
+                        columns = if (compact) GridCells.Adaptive(100.dp) else GridCells.Fixed(5),
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(bottom = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -308,7 +285,7 @@ private fun TileEditor(
                     }
                 }
                 EditTab.Icon -> LazyVerticalGrid(
-                    columns = GridCells.Fixed(5),
+                    columns = if (compact) GridCells.Adaptive(100.dp) else GridCells.Fixed(5),
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(bottom = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -353,13 +330,13 @@ private fun IconChoice(icon: TileIcon, selected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun TabButton(text: String, selected: Boolean, onClick: () -> Unit) {
+private fun TabButton(text: String, selected: Boolean, compact: Boolean, onClick: () -> Unit) {
     val theme = LocalAppTheme.current
     PressableSurface(
         shape = RoundedCornerShape(percent = 50),
         onClick = onClick,
         label = text,
-        modifier = Modifier.height(MinTouch).width(200.dp),
+        modifier = Modifier.height(if (compact) 56.dp else MinTouch).width(if (compact) 160.dp else 200.dp),
         borderColor = if (selected) theme.accent else theme.cardBorder,
     ) {
         Text(
@@ -372,26 +349,13 @@ private fun TabButton(text: String, selected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun HeaderButton(text: String, onClick: () -> Unit) {
-    val theme = LocalAppTheme.current
-    PressableSurface(
-        shape = RoundedCornerShape(percent = 50),
-        onClick = onClick,
-        label = text,
-        modifier = Modifier.height(MinTouch).width(190.dp),
-    ) {
-        Text(text, color = theme.textPrimary, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-    }
-}
-
-@Composable
-private fun WideButton(text: String, onClick: () -> Unit, strong: Boolean = false) {
+private fun WideButton(text: String, onClick: () -> Unit, strong: Boolean = false, compact: Boolean = false) {
     val theme = LocalAppTheme.current
     PressableSurface(
         shape = RoundedCornerShape(16.dp),
         onClick = onClick,
         label = text,
-        modifier = Modifier.fillMaxWidth().height(MinTouch),
+        modifier = Modifier.fillMaxWidth().height(if (compact) 56.dp else MinTouch),
         borderColor = theme.accent.copy(alpha = if (strong) 1f else 0.6f),
     ) {
         Text(text, color = theme.textPrimary, fontSize = 19.sp, fontWeight = if (strong) FontWeight.Bold else FontWeight.SemiBold)

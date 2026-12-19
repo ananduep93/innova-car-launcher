@@ -49,7 +49,12 @@ class UpdateManager private constructor(private val app: Application, private va
         runCatching { updatesDir.listFiles()?.forEach { it.delete() } }
     }
 
-    /** Quiet background check on start-up. Shows one toast if an update is found. */
+    /**
+     * Quiet background check, on start-up and whenever the launcher comes back to the front (at most
+     * every [AUTO_CHECK_INTERVAL_MS]). If a newer release exists and "Install unknown apps" is allowed,
+     * it is downloaded and installed straight away: silently on Android 12+, with Android's one-tap
+     * "Update" screen on older versions. Without that permission it only shows a toast.
+     */
     fun autoCheck() {
         val last = prefs.getLong(KEY_LAST_CHECK, 0L)
         if (System.currentTimeMillis() - last < AUTO_CHECK_INTERVAL_MS) return
@@ -65,7 +70,15 @@ class UpdateManager private constructor(private val app: Application, private va
             result.onSuccess { release ->
                 if (release != null && UpdateChecker.isNewer(release.tag, currentVersion)) {
                     _state.value = UpdateState.Available(release)
-                    if (!manual) app.toast("Update ${release.tag} available. Long-press the clock to install.")
+                    if (!manual) {
+                        if (UpdateInstaller.canInstall(app)) {
+                            app.toast("Updating Sport Launcher to ${release.tag}…")
+                            job = null
+                            downloadAndInstall(app, fromAutoCheck = true)
+                        } else {
+                            app.toast("Update ${release.tag} available. Long-press the clock, then tap Download and install.")
+                        }
+                    }
                 } else if (manual) {
                     _state.value = UpdateState.UpToDate(release?.tag)
                 }
@@ -76,13 +89,13 @@ class UpdateManager private constructor(private val app: Application, private va
     }
 
     /** Downloads the available release and starts the install. */
-    fun downloadAndInstall(context: Context) {
+    fun downloadAndInstall(context: Context, fromAutoCheck: Boolean = false) {
         val release = when (val s = _state.value) {
             is UpdateState.Available -> s.release
             is UpdateState.NeedsPermission -> return continueAfterPermission(context)
             else -> return
         }
-        if (job?.isActive == true) return
+        if (!fromAutoCheck && job?.isActive == true) return
         job = scope.launch {
             _state.value = UpdateState.Downloading(release, 0f)
             val apk = File(updatesDir.apply { mkdirs() }, "sport-launcher-update.apk")
@@ -96,7 +109,8 @@ class UpdateManager private constructor(private val app: Application, private va
             }
             if (!UpdateInstaller.canInstall(context)) {
                 _state.value = UpdateState.NeedsPermission(release, apk)
-                UpdateInstaller.openInstallPermissionSettings(context)
+                // Never jump to a settings screen on our own; only when the user tapped the button.
+                if (!fromAutoCheck) UpdateInstaller.openInstallPermissionSettings(context)
                 return@launch
             }
             install(context, release, apk)
@@ -120,7 +134,7 @@ class UpdateManager private constructor(private val app: Application, private va
 
     companion object {
         private const val KEY_LAST_CHECK = "last_check"
-        private const val AUTO_CHECK_INTERVAL_MS = 12L * 60 * 60 * 1000
+        private const val AUTO_CHECK_INTERVAL_MS = 3L * 60 * 60 * 1000
 
         @Volatile
         private var instance: UpdateManager? = null

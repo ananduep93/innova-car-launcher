@@ -31,7 +31,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ananduep.sportlauncher.BuildConfig
+import com.ananduep.sportlauncher.data.GAUGE_MAX_CHOICES
 import com.ananduep.sportlauncher.data.HomeRole
+import com.ananduep.sportlauncher.data.SpeedUnit
+import com.ananduep.sportlauncher.ui.common.SubScreen
 import com.ananduep.sportlauncher.ui.common.CarbonBackground
 import com.ananduep.sportlauncher.ui.home.MinTouch
 import com.ananduep.sportlauncher.ui.home.PressableSurface
@@ -44,70 +47,112 @@ fun SettingsScreen(
     updates: UpdateManager,
     homeDiagnostics: String,
     onSetAsHome: () -> Unit,
+    location: LocationRow,
+    speedUnit: SpeedUnit,
+    onSpeedUnit: (SpeedUnit) -> Unit,
+    gaugeMax: Int,
+    onGaugeMax: (Int) -> Unit,
     onBack: () -> Unit,
 ) {
     val theme = LocalAppTheme.current
     val context = LocalContext.current
-    CarbonBackground(Modifier.fillMaxSize()) {
-        BoxWithConstraints(
+    SubScreen(title = "Launcher settings", backLabel = "Home", onBack = onBack) { size ->
+        Row(
             Modifier
-                .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.safeDrawing),
+                .weight(1f)
+                .fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(size.metrics.gap * 2),
         ) {
-            val m = homeMetrics(maxWidth, maxHeight)
             Column(
                 Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = m.padding, vertical = m.gap),
-                verticalArrangement = Arrangement.spacedBy(m.gap),
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                TopBar(height = m.topBar)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    SettingsButton("‹  Home", onBack, Modifier.width(150.dp))
-                    Spacer(Modifier.width(20.dp))
-                    Text("Launcher settings", color = theme.textPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                SectionTitle("Home screen")
+                Note("Make Sport Launcher the Home screen. Android asks you to confirm.")
+                SettingsButton("Set as Home", onSetAsHome)
+                Note("Switch back to the stock launcher: open the Home app setting and pick the stock Launcher.")
+                SettingsButton("Open the stock home screen", { HomeRole.openHomeSettings(context) })
+                if (homeDiagnostics.isNotBlank()) {
+                    Text(homeDiagnostics, color = theme.textSecondary, fontSize = 13.sp)
                 }
-                Row(
-                    Modifier
-                        .weight(1f)
-                        .fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(m.gap * 2),
-                ) {
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    Text(
-                        "Make Sport Launcher the Home screen. Android asks you to confirm.",
-                        color = theme.textSecondary,
-                        fontSize = 16.sp,
-                    )
-                    SettingsButton("Set as Home", onSetAsHome)
-                    Text(
-                        "Switch back to the stock launcher: open the Home app setting and pick the stock Launcher.",
-                        color = theme.textSecondary,
-                        fontSize = 16.sp,
-                    )
-                    SettingsButton("Open the stock home screen", { HomeRole.openHomeSettings(context) })
-                    if (homeDiagnostics.isNotBlank()) {
-                        Text(homeDiagnostics, color = theme.textSecondary, fontSize = 13.sp)
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        "Sport Launcher ${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})",
-                        color = theme.textSecondary,
-                        fontSize = 15.sp,
-                    )
-                }
-                UpdatesSection(
-                    updates = updates,
-                    modifier = Modifier
-                        .weight(1f)
-                        .verticalScroll(rememberScrollState()),
+
+                SectionTitle("Speed gauge")
+                Note("Location: ${location.status}")
+                SettingsButton(location.buttonLabel, location.onClick)
+                Note("Speed unit")
+                ChoiceRow(
+                    options = SpeedUnit.entries.map { it to if (it == SpeedUnit.KMH) "km/h" else "mph" },
+                    selected = speedUnit,
+                    onSelect = onSpeedUnit,
                 )
-                }
+                Note("Gauge maximum (${if (speedUnit == SpeedUnit.KMH) "km/h" else "mph"})")
+                ChoiceRow(
+                    options = GAUGE_MAX_CHOICES.map { it to it.toString() },
+                    selected = gaugeMax,
+                    onSelect = onGaugeMax,
+                )
+
+                SectionTitle("About")
+                Text(
+                    "Sport Launcher ${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})",
+                    color = theme.textSecondary,
+                    fontSize = 15.sp,
+                )
+                Text(
+                    "GPS speed is approximate. Always use the car's speedometer.",
+                    color = theme.textPrimary,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Spacer(Modifier.height(12.dp))
+            }
+            UpdatesSection(
+                updates = updates,
+                modifier = Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState()),
+            )
+        }
+    }
+}
+
+/** The Location row in Settings: what the status is and what its button does. */
+data class LocationRow(val status: String, val buttonLabel: String, val onClick: () -> Unit)
+
+@Composable
+private fun SectionTitle(text: String) {
+    val theme = LocalAppTheme.current
+    Text(text, color = theme.textPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+}
+
+@Composable
+private fun Note(text: String) {
+    val theme = LocalAppTheme.current
+    Text(text, color = theme.textSecondary, fontSize = 16.sp)
+}
+
+@Composable
+private fun <T> ChoiceRow(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
+    val theme = LocalAppTheme.current
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        options.forEach { (value, label) ->
+            val on = value == selected
+            PressableSurface(
+                shape = RoundedCornerShape(16.dp),
+                onClick = { onSelect(value) },
+                label = label,
+                modifier = Modifier.height(MinTouch).widthIn(min = 110.dp),
+                borderColor = if (on) theme.accent else theme.cardBorder,
+            ) {
+                Text(
+                    if (on) "$label ✓" else label,
+                    color = if (on) theme.accent else theme.textPrimary,
+                    fontSize = 19.sp,
+                    fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 18.dp),
+                )
             }
         }
     }
@@ -123,8 +168,9 @@ private fun UpdatesSection(updates: UpdateManager, modifier: Modifier = Modifier
     Column(modifier, verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Updates", color = theme.textPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         Text(
-            "Installed: ${updates.currentVersion}. Updates come from the app's GitHub releases page. " +
-                "Android asks you to confirm every update.",
+            "Installed: ${updates.currentVersion}. New versions from the app's GitHub releases install " +
+                "automatically (checked when the launcher opens, at most every 3 hours). Allow \"Install unknown " +
+                "apps\" once. Android 12+ updates silently; Android 11 shows one Update button to tap.",
             color = theme.textSecondary,
             fontSize = 16.sp,
         )

@@ -15,6 +15,8 @@ import com.ananduep.sportlauncher.data.AppRepository
 import com.ananduep.sportlauncher.data.DefaultTiles
 import com.ananduep.sportlauncher.data.HomeRole
 import com.ananduep.sportlauncher.data.SettingsStore
+import com.ananduep.sportlauncher.data.SpeedUnit
+import com.ananduep.sportlauncher.gps.SpeedTracker
 import com.ananduep.sportlauncher.data.TileConfig
 import com.ananduep.sportlauncher.data.TileOverride
 import com.ananduep.sportlauncher.data.startSafely
@@ -50,6 +52,29 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     private var loadJob: Job? = null
 
     val updates = UpdateManager.get(app)
+
+    /** GPS speed for the gauge; MainActivity starts it in onStart and stops it in onStop. */
+    val speed = SpeedTracker(app, viewModelScope)
+
+    val speedUnit: StateFlow<SpeedUnit> =
+        store.speedUnit.stateIn(viewModelScope, SharingStarted.Eagerly, SpeedUnit.KMH)
+    val gaugeMax: StateFlow<Int> = store.gaugeMax.stateIn(viewModelScope, SharingStarted.Eagerly, 180)
+
+    /** null until DataStore is read, so the location prompt never flashes up by mistake. */
+    val locationPromptDone: StateFlow<Boolean?> =
+        store.locationPromptDone.map<Boolean, Boolean?> { it }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    fun setSpeedUnit(unit: SpeedUnit) {
+        viewModelScope.launch { store.setSpeedUnit(unit) }
+    }
+
+    fun setGaugeMax(max: Int) {
+        viewModelScope.launch { store.setGaugeMax(max) }
+    }
+
+    fun markLocationPromptDone() {
+        viewModelScope.launch { store.setLocationPromptDone() }
+    }
 
     private val _screen = MutableStateFlow(Screen.Home)
     val screen: StateFlow<Screen> = _screen.asStateFlow()
@@ -107,8 +132,6 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         }
         ContextCompat.registerReceiver(app, packageReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
         refreshApps()
-        // Debug builds are signed with a different key than releases, so they cannot update to one.
-        if (!BuildConfig.DEBUG) updates.autoCheck()
     }
 
     /** Reloads All apps, re-runs discovery and saves any change. */
@@ -233,6 +256,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
+        speed.stop()
         try {
             getApplication<Application>().unregisterReceiver(packageReceiver)
         } catch (_: Throwable) {

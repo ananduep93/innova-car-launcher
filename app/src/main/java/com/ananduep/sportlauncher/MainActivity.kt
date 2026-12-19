@@ -1,6 +1,9 @@
 package com.ananduep.sportlauncher
 
+import android.Manifest
 import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -22,7 +25,10 @@ import com.ananduep.sportlauncher.media.MediaKeys
 import com.ananduep.sportlauncher.ui.apps.AllAppsScreen
 import com.ananduep.sportlauncher.ui.edit.EditShortcutsScreen
 import com.ananduep.sportlauncher.ui.home.HomeScreen
+import com.ananduep.sportlauncher.ui.home.LocationPrompt
 import com.ananduep.sportlauncher.ui.home.SetAsHomePrompt
+import com.ananduep.sportlauncher.gps.GpsStatus
+import com.ananduep.sportlauncher.ui.settings.LocationRow
 import com.ananduep.sportlauncher.ui.settings.SettingsScreen
 import com.ananduep.sportlauncher.ui.theme.SportLauncherTheme
 
@@ -36,6 +42,52 @@ class MainActivity : ComponentActivity() {
         // Home settings screen so the user can still pick us there.
         if (!HomeRole.isDefaultHome(this)) HomeRole.openHomeSettings(this)
         vm.checkDefaultHome(this)
+    }
+
+    /** True when the request came from tapping the gauge: then a permanent "deny" opens the permission page. */
+    private var locationAskedFromGauge = false
+
+    private val locationRequest = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+        val granted = result[Manifest.permission.ACCESS_FINE_LOCATION] == true
+        vm.speed.onPermissionChanged()
+        if (!granted && locationAskedFromGauge &&
+            !shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION)
+        ) {
+            // Android won't ask again ("Don't allow" twice): the only way left is the permission page.
+            toast("Allow Location for Sport Launcher on this page")
+            openAppPermissionPage()
+        }
+    }
+
+    fun requestLocation(fromGauge: Boolean) {
+        vm.markLocationPromptDone()
+        locationAskedFromGauge = fromGauge
+        try {
+            locationRequest.launch(
+                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
+            )
+        } catch (_: Throwable) {
+            openAppPermissionPage()
+        }
+    }
+
+    fun openAppPermissionPage() {
+        try {
+            startActivity(
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        } catch (_: Throwable) {
+            toast("Open Android Settings > Apps > Sport Launcher > Permissions")
+        }
+    }
+
+    fun openLocationSettings() {
+        try {
+            startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (_: Throwable) {
+            openAppPermissionPage()
+        }
     }
 
     fun requestHomeRole() {
@@ -64,7 +116,13 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             SportLauncherTheme {
-                LauncherApp(vm, onSetAsHome = ::requestHomeRole)
+                LauncherApp(
+                    vm,
+                    onSetAsHome = ::requestHomeRole,
+                    onRequestLocation = ::requestLocation,
+                    onOpenPermissionPage = ::openAppPermissionPage,
+                    onOpenLocationSettings = ::openLocationSettings,
+                )
             }
         }
     }
@@ -77,6 +135,20 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         vm.updates.continueAfterPermission(this)
         vm.checkDefaultHome(this)
+        vm.speed.onPermissionChanged() // may have been changed in Android Settings meanwhile
+        // Debug builds are signed with a different key than releases, so they cannot update to one.
+        if (!BuildConfig.DEBUG) vm.updates.autoCheck()
+    }
+
+    /** GPS only while the launcher is visible (PLAN.md 8). */
+    override fun onStart() {
+        super.onStart()
+        vm.speed.start()
+    }
+
+    override fun onStop() {
+        vm.speed.stop()
+        super.onStop()
     }
 
     /** HOME pressed while we are already in front: close All apps, Settings or Edit and show home. */
@@ -89,13 +161,23 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun LauncherApp(vm: LauncherViewModel, onSetAsHome: () -> Unit) {
+private fun LauncherApp(
+    vm: LauncherViewModel,
+    onSetAsHome: () -> Unit,
+    onRequestLocation: (fromGauge: Boolean) -> Unit,
+    onOpenPermissionPage: () -> Unit,
+    onOpenLocationSettings: () -> Unit,
+) {
     val context = LocalContext.current
     val screen by vm.screen.collectAsStateWithLifecycle()
     val apps by vm.apps.collectAsStateWithLifecycle()
     val tiles by vm.tiles.collectAsStateWithLifecycle()
     val debug by vm.debugPackages.collectAsStateWithLifecycle()
     val showHomePrompt by vm.showHomePrompt.collectAsStateWithLifecycle()
+    val speedState by vm.speed.state.collectAsStateWithLifecycle()
+    val unit by vm.speedUnit.collectAsStateWithLifecycle()
+    val gaugeMax by vm.gaugeMax.collectAsStateWithLifecycle()
+    val locationPromptDone by vm.locationPromptDone.collectAsStateWithLifecycle()
 
     // BACK on the home screen does nothing; on other screens it returns home (from a tile being
     // edited, back to the list of tiles first).
@@ -110,7 +192,20 @@ private fun LauncherApp(vm: LauncherViewModel, onSetAsHome: () -> Unit) {
         when (screen) {
             Screen.Home -> HomeScreen(
                 tiles = tiles,
-                speedKmh = 0, // Phase 3 feeds real GPS speed here.
+                speed = speedState.kmh?.let(unit::fromKmh),
+                gaugeMax = gaugeMax,
+                speedUnitLabel = unit.label,
+                gpsStatus = speedState.status,
+                gaugeHint = when {
+                    speedState.status == GpsStatus.NoPermission -> "Tap to allow location"
+                    speedState.locationOff -> "Location is off. Tap to turn on"
+                    else -> null
+                },
+                onGaugeClick = when {
+                    speedState.status == GpsStatus.NoPermission -> ({ onRequestLocation(true) })
+                    speedState.locationOff -> onOpenLocationSettings
+                    else -> null
+                },
                 onTileClick = { vm.openTile(context, it) },
                 onPrevious = { MediaKeys.previous(context) },
                 onPlayPause = { MediaKeys.playPause(context) },
@@ -135,6 +230,20 @@ private fun LauncherApp(vm: LauncherViewModel, onSetAsHome: () -> Unit) {
                     updates = vm.updates,
                     homeDiagnostics = diag,
                     onSetAsHome = onSetAsHome,
+                    location = LocationRow(
+                        status = when {
+                            speedState.status == GpsStatus.NoPermission -> "not allowed. The gauge shows --"
+                            speedState.locationOff -> "allowed, but Android's Location switch is off"
+                            speedState.status == GpsStatus.Fix -> "allowed, GPS fix"
+                            else -> "allowed, searching for GPS (can take a minute; needs open sky)"
+                        },
+                        buttonLabel = "App permission page",
+                        onClick = onOpenPermissionPage,
+                    ),
+                    speedUnit = unit,
+                    onSpeedUnit = vm::setSpeedUnit,
+                    gaugeMax = gaugeMax,
+                    onGaugeMax = vm::setGaugeMax,
                     onBack = vm::goHome,
                 )
             }
@@ -165,6 +274,11 @@ private fun LauncherApp(vm: LauncherViewModel, onSetAsHome: () -> Unit) {
 
         if (showHomePrompt && screen == Screen.Home) {
             SetAsHomePrompt(onSetAsHome = onSetAsHome, onLater = vm::dismissHomePrompt)
+        } else if (screen == Screen.Home && locationPromptDone == false &&
+            speedState.status == GpsStatus.NoPermission
+        ) {
+            // Asked once only. After "Not now" the gauge's "Tap to allow location" is the way back.
+            LocationPrompt(onAllow = { onRequestLocation(false) }, onNotNow = vm::markLocationPromptDone)
         }
     }
 }
