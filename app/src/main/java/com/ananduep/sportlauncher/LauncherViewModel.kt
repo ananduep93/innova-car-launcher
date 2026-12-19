@@ -10,22 +10,31 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.ananduep.sportlauncher.data.AppEntry
+import com.ananduep.sportlauncher.data.AppRef
 import com.ananduep.sportlauncher.data.AppRepository
 import com.ananduep.sportlauncher.data.DefaultTiles
+import com.ananduep.sportlauncher.data.HomeRole
+import com.ananduep.sportlauncher.data.SettingsStore
 import com.ananduep.sportlauncher.data.TileConfig
+import com.ananduep.sportlauncher.data.TileOverride
 import com.ananduep.sportlauncher.data.startSafely
+import com.ananduep.sportlauncher.data.toast
 import com.ananduep.sportlauncher.update.UpdateManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 
-enum class Screen { Home, AllApps, Settings }
+enum class Screen { Home, AllApps, Settings, EditShortcuts }
 
 data class AppsState(
     val apps: List<AppEntry> = emptyList(),
@@ -35,6 +44,7 @@ data class AppsState(
 class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     private val repo = AppRepository(app)
+    private val store = SettingsStore(app)
     private val iconCache: MutableMap<String, ImageBitmap> = ConcurrentHashMap()
     private val iconSizePx = (64 * app.resources.displayMetrics.density).toInt().coerceAtLeast(48)
     private var loadJob: Job? = null
@@ -44,14 +54,40 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     private val _screen = MutableStateFlow(Screen.Home)
     val screen: StateFlow<Screen> = _screen.asStateFlow()
 
+    /** Tile being edited in Edit shortcuts; null shows the list of 6 tiles. */
+    private val _editingTile = MutableStateFlow<String?>(null)
+    val editingTile: StateFlow<String?> = _editingTile.asStateFlow()
+
     private val _apps = MutableStateFlow(AppsState())
     val apps: StateFlow<AppsState> = _apps.asStateFlow()
 
     private val _debugPackages = MutableStateFlow(false)
     val debugPackages: StateFlow<Boolean> = _debugPackages.asStateFlow()
 
-    private val _tiles = MutableStateFlow(DefaultTiles.all)
-    val tiles: StateFlow<List<TileConfig>> = _tiles.asStateFlow()
+    /** The user's saved changes per tile id. */
+    val overrides: StateFlow<Map<String, TileOverride>> =
+        store.tileOverrides.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+
+    /** The 6 tiles with the user's changes applied. */
+    val tiles: StateFlow<List<TileConfig>> = store.tileOverrides
+        .map { o -> DefaultTiles.all.map { DefaultTiles.merge(it, o[it.id]) } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, DefaultTiles.all)
+
+    /** Stock apps found by label (saved in DataStore, refreshed when apps change). */
+    val discovered: StateFlow<Map<String, AppRef>> =
+        store.discovered.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+
+    /** Tile id -> label of the app it opens now (null = nothing found). For Edit shortcuts. */
+    private val _tileTargets = MutableStateFlow<Map<String, String?>>(emptyMap())
+    val tileTargets: StateFlow<Map<String, String?>> = _tileTargets.asStateFlow()
+
+    /** Full-screen "Set Sport Launcher as Home" prompt. */
+    private val _showHomePrompt = MutableStateFlow(false)
+    val showHomePrompt: StateFlow<Boolean> = _showHomePrompt.asStateFlow()
+    private var homePromptDismissed = false
+
+    private val _homeDiagnostics = MutableStateFlow("")
+    val homeDiagnostics: StateFlow<String> = _homeDiagnostics.asStateFlow()
 
     private val packageReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -75,29 +111,66 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         if (!BuildConfig.DEBUG) updates.autoCheck()
     }
 
+    /** Reloads All apps, re-runs discovery and saves any change. */
     fun refreshApps() {
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
             val list = withContext(Dispatchers.IO) { repo.loadApps(iconCache, iconSizePx) }
             _apps.value = AppsState(apps = list, loaded = true)
+            runDiscovery()
+            if (_screen.value == Screen.EditShortcuts) refreshTileTargets()
         }
+    }
+
+    private suspend fun runDiscovery() {
+        try {
+            val found = withContext(Dispatchers.IO) { repo.discover() }
+            if (found != store.discovered.first()) store.saveDiscovered(found)
+        } catch (_: Throwable) {
+            // Discovery is best effort; tiles still try a live label search.
+        }
+    }
+
+    /** Called from MainActivity.onResume: shows the Home prompt while we are not the default home. */
+    fun checkDefaultHome(context: Context) {
+        val isDefault = HomeRole.isDefaultHome(context)
+        _showHomePrompt.value = !isDefault && !homePromptDismissed
+        _homeDiagnostics.value = HomeRole.diagnostics(context)
+    }
+
+    fun dismissHomePrompt() {
+        homePromptDismissed = true
+        _showHomePrompt.value = false
     }
 
     fun show(screen: Screen) {
         _screen.value = screen
+        if (screen == Screen.EditShortcuts) refreshTileTargets()
+        if (screen != Screen.EditShortcuts) _editingTile.value = null
     }
 
+    /** HOME or BACK to the home screen: closes All apps, Settings and Edit shortcuts. */
     fun goHome() = show(Screen.Home)
 
     fun setDebugPackages(on: Boolean) = _debugPackages.update { on }
 
     fun openTile(context: Context, tile: TileConfig) {
-        val intent = try {
-            repo.resolveTile(tile, _apps.value.apps)
-        } catch (_: Throwable) {
-            null
+        viewModelScope.launch {
+            val disc = discovered.value
+            val intent = withContext(Dispatchers.IO) {
+                try {
+                    repo.resolveTile(tile, disc)
+                } catch (_: Throwable) {
+                    null
+                }
+            }
+            if (intent == null) {
+                context.toast("No app found for ${tile.label}. Pick one.")
+                editTile(tile.id)
+            } else {
+                context.startSafely(intent, failMessage = "Could not open ${tile.label}. Pick another app in Edit shortcuts")
+            }
         }
-        context.startSafely(intent, failMessage = "App not found, set it in Edit shortcuts")
     }
 
     fun openApp(context: Context, app: AppEntry) {
@@ -107,11 +180,67 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         )
     }
 
+    // ---- Edit shortcuts ----
+
+    fun editTile(id: String?) {
+        _editingTile.value = id
+        if (_screen.value != Screen.EditShortcuts) show(Screen.EditShortcuts)
+    }
+
+    fun setTileApp(id: String, app: AppEntry) = updateOverride(id) {
+        it.copy(packageName = app.packageName, activityName = app.activityName)
+    }
+
+    fun setTileIcon(id: String, iconKey: String) = updateOverride(id) { it.copy(iconKey = iconKey) }
+
+    fun setTileLabel(id: String, label: String) = updateOverride(id) {
+        val trimmed = label.trim().take(MAX_LABEL)
+        val default = DefaultTiles.byId(id)?.label
+        it.copy(label = trimmed.takeIf { t -> t.isNotEmpty() && t != default })
+    }
+
+    fun resetTile(id: String) {
+        viewModelScope.launch {
+            store.resetTile(id)
+            refreshTileTargets()
+        }
+    }
+
+    private fun updateOverride(id: String, change: (TileOverride) -> TileOverride) {
+        viewModelScope.launch {
+            val current = overrides.value[id] ?: TileOverride()
+            store.saveTileOverride(id, change(current))
+            refreshTileTargets()
+        }
+    }
+
+    private fun refreshTileTargets() {
+        viewModelScope.launch {
+            // Wait for the saved change to reach [tiles] before describing it.
+            val o = store.tileOverrides.first()
+            val list = DefaultTiles.all.map { DefaultTiles.merge(it, o[it.id]) }
+            val disc = store.discovered.first()
+            _tileTargets.value = withContext(Dispatchers.IO) {
+                list.associate { t ->
+                    t.id to try {
+                        repo.describeTarget(t, disc)
+                    } catch (_: Throwable) {
+                        null
+                    }
+                }
+            }
+        }
+    }
+
     override fun onCleared() {
         try {
             getApplication<Application>().unregisterReceiver(packageReceiver)
         } catch (_: Throwable) {
         }
         super.onCleared()
+    }
+
+    companion object {
+        const val MAX_LABEL = 16
     }
 }

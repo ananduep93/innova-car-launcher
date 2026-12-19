@@ -1,8 +1,5 @@
 package com.ananduep.sportlauncher.ui.settings
 
-import android.content.Context
-import android.content.Intent
-import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -34,7 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ananduep.sportlauncher.BuildConfig
-import com.ananduep.sportlauncher.data.toast
+import com.ananduep.sportlauncher.data.HomeRole
 import com.ananduep.sportlauncher.ui.common.CarbonBackground
 import com.ananduep.sportlauncher.ui.home.MinTouch
 import com.ananduep.sportlauncher.ui.home.PressableSurface
@@ -43,7 +40,12 @@ import com.ananduep.sportlauncher.ui.home.homeMetrics
 import com.ananduep.sportlauncher.ui.theme.LocalAppTheme
 
 @Composable
-fun SettingsScreen(updates: UpdateManager, onBack: () -> Unit) {
+fun SettingsScreen(
+    updates: UpdateManager,
+    homeDiagnostics: String,
+    onSetAsHome: () -> Unit,
+    onBack: () -> Unit,
+) {
     val theme = LocalAppTheme.current
     val context = LocalContext.current
     CarbonBackground(Modifier.fillMaxSize()) {
@@ -78,17 +80,20 @@ fun SettingsScreen(updates: UpdateManager, onBack: () -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     Text(
+                        "Make Sport Launcher the Home screen. Android asks you to confirm.",
+                        color = theme.textSecondary,
+                        fontSize = 16.sp,
+                    )
+                    SettingsButton("Set as Home", onSetAsHome)
+                    Text(
                         "Switch back to the stock launcher: open the Home app setting and pick the stock Launcher.",
                         color = theme.textSecondary,
                         fontSize = 16.sp,
                     )
-                    SettingsButton("Open the stock home screen", { openHomeSettings(context) })
-                    Text(
-                        "Make Sport Launcher the default: open the Home app setting and pick Sport Launcher.",
-                        color = theme.textSecondary,
-                        fontSize = 16.sp,
-                    )
-                    SettingsButton("Default home app settings", { openHomeSettings(context) })
+                    SettingsButton("Open the stock home screen", { HomeRole.openHomeSettings(context) })
+                    if (homeDiagnostics.isNotBlank()) {
+                        Text(homeDiagnostics, color = theme.textSecondary, fontSize = 13.sp)
+                    }
                     Spacer(Modifier.height(8.dp))
                     Text(
                         "Sport Launcher ${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})",
@@ -205,26 +210,4 @@ private fun SettingsButton(label: String, onClick: () -> Unit, modifier: Modifie
             modifier = Modifier.padding(horizontal = 24.dp),
         )
     }
-}
-
-/**
- * Opens Android's Home app chooser. Some head-unit firmwares remove that screen, so fall back to
- * Default apps, then to the main Settings page.
- */
-private fun openHomeSettings(context: Context) {
-    val candidates = listOf(
-        Intent(Settings.ACTION_HOME_SETTINGS),
-        Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS),
-        Intent(Settings.ACTION_SETTINGS),
-    )
-    for (intent in candidates) {
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        try {
-            context.startActivity(intent)
-            return
-        } catch (_: Throwable) {
-            // Try the next one.
-        }
-    }
-    context.toast("Settings could not be opened on this unit")
 }

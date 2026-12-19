@@ -157,7 +157,7 @@ fun AllAppsScreen(
 }
 
 @Composable
-private fun AppCell(app: AppEntry, showPackage: Boolean, onClick: () -> Unit) {
+internal fun AppCell(app: AppEntry, showPackage: Boolean, onClick: () -> Unit) {
     val theme = LocalAppTheme.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()

@@ -73,30 +73,74 @@ class AppRepository(private val context: Context) {
         null
     }
 
+    /** Every launchable app except ours, without icons. Cheap enough to call on a tap. */
+    fun launchableRefs(): List<AppRef> =
+        queryLaunchable().map { AppRef(it.packageName, it.activityName, it.label) }
+
     /**
-     * Finds what a tile should open: the configured package if installed, else the first
-     * launchable app whose label equals one of the fallback labels (case-insensitive).
+     * Finds the stock head-unit apps by label (PLAN.md section 5), case-insensitive, exact match after
+     * trimming. Returns lower-case label -> app. Call off the main thread.
      */
-    fun resolveTile(tile: TileConfig, knownApps: List<AppEntry>): Intent? {
+    fun discover(): Map<String, AppRef> {
+        val apps = launchableRefs()
+        return Discovery.allLabels.mapNotNull { wanted ->
+            apps.firstOrNull { it.label.trim().equals(wanted.trim(), ignoreCase = true) }
+                ?.let { wanted.lowercase() to it }
+        }.toMap()
+    }
+
+    /** True if [packageName]/[activityName] can still be launched. */
+    private fun isLaunchable(packageName: String, activityName: String): Boolean = try {
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            .setComponent(ComponentName(packageName, activityName))
+        pm.queryIntentActivities(intent, 0).isNotEmpty()
+    } catch (_: Throwable) {
+        false
+    }
+
+    private fun packageLaunchIntent(pkg: String): Intent? = try {
+        pm.getLaunchIntentForPackage(pkg)
+    } catch (t: Throwable) {
+        Log.w(TAG, "getLaunchIntentForPackage($pkg) failed", t)
+        null
+    }
+
+    /**
+     * Finds what a tile should open, or null if nothing matches. Order:
+     * 1. the app picked in Edit shortcuts, 2. the default package (only Google Maps has one),
+     * 3. the app saved by discovery for each fallback label, 4. a fresh label search.
+     */
+    fun resolveTile(tile: TileConfig, discovered: Map<String, AppRef>): Intent? {
         tile.packageName?.let { pkg ->
-            try {
-                pm.getLaunchIntentForPackage(pkg)?.let { return it }
-            } catch (t: Throwable) {
-                Log.w(TAG, "getLaunchIntentForPackage($pkg) failed", t)
+            val act = tile.activityName
+            if (act != null && isLaunchable(pkg, act)) return launchIntentFor(pkg, act)
+            packageLaunchIntent(pkg)?.let { return it }
+        }
+        for (wanted in tile.fallbackLabelMatches) {
+            val saved = discovered[wanted.lowercase()] ?: continue
+            if (isLaunchable(saved.packageName, saved.activityName)) {
+                return launchIntentFor(saved.packageName, saved.activityName)
             }
         }
         if (tile.fallbackLabelMatches.isEmpty()) return null
-
-        val candidates: List<Triple<String, String, String>> =
-            if (knownApps.isNotEmpty()) knownApps.map { Triple(it.label, it.packageName, it.activityName) }
-            else queryLaunchable().map { Triple(it.label, it.packageName, it.activityName) }
-
+        val apps = launchableRefs()
         // Respect the order of fallbackLabelMatches: "BT Phone" wins over "Phone".
         for (wanted in tile.fallbackLabelMatches) {
-            val hit = candidates.firstOrNull { it.first.equals(wanted.trim(), ignoreCase = true) }
-            if (hit != null) return launchIntentFor(hit.second, hit.third)
+            val hit = apps.firstOrNull { it.label.trim().equals(wanted.trim(), ignoreCase = true) }
+            if (hit != null) return launchIntentFor(hit.packageName, hit.activityName)
         }
         return null
+    }
+
+    /** Label of the app a tile opens now, for the Edit shortcuts screen ("Not found" if none). */
+    fun describeTarget(tile: TileConfig, discovered: Map<String, AppRef>): String? {
+        val intent = resolveTile(tile, discovered) ?: return null
+        val cn = intent.component ?: intent.resolveActivity(pm) ?: return intent.`package`
+        return try {
+            pm.getActivityInfo(cn, 0).loadLabel(pm).toString()
+        } catch (_: Throwable) {
+            cn.packageName
+        }
     }
 
     companion object {
