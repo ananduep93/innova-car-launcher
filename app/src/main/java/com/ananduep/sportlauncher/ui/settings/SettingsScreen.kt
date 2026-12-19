@@ -182,9 +182,10 @@ private fun UpdatesSection(updates: UpdateManager, modifier: Modifier = Modifier
     Column(modifier, verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Updates", color = theme.textPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         Text(
-            "Installed: ${updates.currentVersion}. New versions from the app's GitHub releases install " +
-                "automatically (checked when the launcher opens, at most every 3 hours). Allow \"Install unknown " +
-                "apps\" once. Android 12+ updates silently; Android 11 shows one Update button to tap.",
+            "Installed: ${updates.currentVersion}. The launcher checks the app's GitHub releases when it opens " +
+                "(at most every 3 hours) and shows a red dot by the clock when a new version is out. Nothing is " +
+                "downloaded or installed until you tap the button below, and never while the car is moving. " +
+                "Allow \"Install unknown apps\" once. Android 11 shows one Update button to tap.",
             color = theme.textSecondary,
             fontSize = 16.sp,
         )

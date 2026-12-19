@@ -1,4 +1,4 @@
-# Sport Launcher (phase 1)
+# Sport Launcher
 
 A custom home screen (launcher) for the aftermarket Android head unit in a Toyota Innova Crysta 2016
 (model 8257_Public, AC8257, Android 11, 1280 × 720).
@@ -6,47 +6,58 @@ A custom home screen (launcher) for the aftermarket Android head unit in a Toyot
 It installs as a normal app. It does **not** change the firmware, needs no root and no system
 permissions, and the stock home screen stays installed, so you can switch back at any time.
 
-See [PLAN.md](PLAN.md) for the full plan and the later phases.
+See [PLAN.md](PLAN.md) for the full plan. Phases 1 to 4 are built; phase 5 (All apps tabs) and
+phase 6 (Fortuner classic theme, Audio sources screen) are still to come.
 
-## What phase 1 does
+## What it does (0.4.1)
 
-- **Home screen** (Sport red theme): carbon background, italic "SPORT" wordmark, clock and date,
-  speed gauge (shows 0 until GPS arrives in phase 3), six big tiles (Navigation, Music, Radio, CarPlay,
-  Phone, Sound), and a bottom bar with previous / play-pause / next, Edit shortcuts and All apps.
-- **Tiles** open Google Maps by package name. The others look for a stock app by its label
-  ("Music", "Radio", "CarPlay", "BT Phone"/"Phone", "DSP"/"Equalizer"/"Sound"). If nothing matches,
-  you get the message "App not found, set it in Edit shortcuts" (Edit shortcuts comes in phase 2).
-- **All apps**: every installed app in a 6-column grid. Turn on **Debug: list apps** to see each app's
-  package name. Write the names down for phase 2.
-- **Settings**: long-press the clock. It has buttons to open the Home app setting, so you can go
-  back to the stock launcher or make this one the default, plus the app version.
-- **BACK** on the home screen does nothing, like a normal home screen.
-
-- **In-app updates** (from 0.1.1): Settings checks this repository's latest GitHub release, downloads
-  its APK and hands it to Android's installer. It also checks quietly on start, at most every 12 hours.
+- **Home screen** (Sport red theme): carbon background, italic "SPORT" wordmark, Bluetooth and Wi-Fi
+  status, clock and date. Three big cards (GPS speed gauge, Navigation, Music) and a row of shortcuts
+  (Apps, CarPlay, Radio, Phone, Sound, Settings).
+- **GPS speed gauge** (phase 3): live speed from the unit's GPS, lightly smoothed, in km/h or mph.
+  Shows "--" with no fix, "Tap to allow location" without permission, and "No GPS on this unit" if the
+  unit has no GPS receiver. GPS runs only while the home screen is visible. GPS speed is approximate:
+  always use the car's speedometer.
+- **Now playing** (phase 4): the Music card shows the song, artist, album art and progress, with
+  previous / play-pause / next. It needs **Notification access** once (it only reads media sessions,
+  never notifications). Without it, the buttons still send standard media keys.
+- **Tiles and shortcuts** (phase 2): stock apps are found by their label ("Radio", "BT Phone", "DSP",
+  "CarPlay" and so on). Long-press any card or shortcut to pick another app, icon or name
+  (**Edit shortcuts**).
+- **All apps**: every installed app in a grid. **Debug: list apps** shows each app's package name.
+- **Settings**: long-press the clock or tap the Settings shortcut. Home app buttons (set as Home, back
+  to the stock launcher), Location and Notification access status, speed unit, gauge maximum, updates.
+- **Parked only**: Settings and Edit shortcuts open only when the gauge shows 5 km/h or less (or there
+  is no GPS fix). While moving you get "Available when parked".
+- **BACK** on the home screen does nothing, like a normal home screen. **HOME** closes any open screen.
 
 No analytics, no accounts, no Toyota logos or trademarked artwork. The internet permission is used only
 to read this repository's public releases.
 
 ## Updating
 
-1. Long-press the clock, then tap **Check for updates** (or wait for the "Update available" message).
+The launcher checks this repository's latest GitHub release when it opens, at most every 3 hours.
+It **never downloads or installs on its own**: a new version only shows a small red dot by the clock.
+Nothing is downloaded or installed while the car is moving ("Park the car to update").
+
+1. Park the car. Long-press the clock (or tap Settings), then tap **Check for updates** if needed.
 2. Tap **Download and install**.
 3. The first time, Android opens **Install unknown apps**: switch on **Allow from this source** for
    Sport Launcher and go back. The install continues by itself.
 4. Android shows its own **Update** screen. Tap **Update**.
+5. Check that Sport Launcher is still the Home app afterwards (press HOME).
 
 Android only accepts an update signed with the same key as the installed app, so updates work only
 from one release APK to the next (not from a GitHub Actions debug build). Version 0.1.0 has no updater:
-install 0.1.1 by hand once, and later versions can then update themselves.
+install 0.1.1 or later by hand once, and later versions can then update themselves.
 
 ## Publishing a release
 
 The **Release APK** workflow builds the signed APK and attaches it to the GitHub release
 automatically. Nobody uploads APKs by hand.
 
-1. Raise `versionCode` and `versionName` in `app/build.gradle.kts` (for example `0.1.3`) and push.
-2. Push a tag that matches the version exactly: `git tag v0.1.3 && git push origin v0.1.3`.
+1. Raise `versionCode` and `versionName` in `app/build.gradle.kts` (for example `0.4.2`) and push.
+2. Push a tag that matches the version exactly: `git tag v0.4.2 && git push origin v0.4.2`.
    (Or create the release with that tag on the GitHub Releases page.)
 3. The workflow creates the release if needed and attaches `sport-launcher-<version>.apk`.
    If the tag and `versionName` differ, it stops with an error, because the updater relies on them matching.
@@ -76,8 +87,8 @@ repository secrets from the release key kept outside this repo:
 
 ## Install from a USB stick
 
-1. Copy `app-debug.apk` to a USB stick and plug it into the head unit.
-2. On the head unit, open **File Manager**, go to the USB stick and tap `app-debug.apk`.
+1. Copy the APK (`sport-launcher-<version>.apk` from Releases, or `app-debug.apk`) to a USB stick and plug it into the head unit.
+2. On the head unit, open **File Manager**, go to the USB stick and tap the APK.
 3. If Android blocks it, tap **Settings** in the message and allow **Install unknown apps** for
    File Manager, then go back and tap **Install**.
 4. When the install finishes, tap **Done** (not Open).

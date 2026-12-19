@@ -21,8 +21,11 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-/** GPS dot: green = fix, grey = searching (or location switched off), red = permission off. */
-enum class GpsStatus { Fix, Searching, NoPermission }
+/**
+ * GPS dot: green = fix, grey = searching (or location switched off), red = permission off,
+ * grey = [NoGps] when the unit has no GPS receiver at all.
+ */
+enum class GpsStatus { Fix, Searching, NoPermission, NoGps }
 
 /**
  * What the gauge shows. [kmh] is null when there is no usable fix ("--").
@@ -146,6 +149,13 @@ class SpeedTracker(context: Context, private val scope: CoroutineScope) {
         }
     }
 
+    /** False when this unit has no GPS receiver (no GPS provider), so the gauge never says "Searching". */
+    private fun hasGpsProvider(): Boolean = try {
+        lm?.allProviders?.contains(LocationManager.GPS_PROVIDER) == true
+    } catch (_: Throwable) {
+        false
+    }
+
     private fun publish() {
         val permission = hasPermission()
         val providerOn = try {
@@ -157,6 +167,7 @@ class SpeedTracker(context: Context, private val scope: CoroutineScope) {
         val speed = smoothedKmh
         _state.value = when {
             !permission -> SpeedState(null, GpsStatus.NoPermission)
+            !hasGpsProvider() -> SpeedState(null, GpsStatus.NoGps)
             fresh && speed != null -> SpeedState(if (speed < MIN_KMH) 0 else speed.roundToInt(), GpsStatus.Fix)
             else -> SpeedState(null, GpsStatus.Searching, locationOff = !providerOn)
         }

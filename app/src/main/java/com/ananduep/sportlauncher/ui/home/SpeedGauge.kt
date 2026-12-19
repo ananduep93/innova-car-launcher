@@ -168,11 +168,13 @@ private fun GpsStatusLine(status: GpsStatus, hint: String?, iconSize: Dp, compac
         GpsStatus.Fix -> GpsGreen
         GpsStatus.Searching -> GpsGrey
         GpsStatus.NoPermission -> theme.accent
+        GpsStatus.NoGps -> GpsGrey
     }
     val text = hint ?: when (status) {
         GpsStatus.Fix -> "GPS Ready"
         GpsStatus.Searching -> "Searching GPS"
         GpsStatus.NoPermission -> "Location off"
+        GpsStatus.NoGps -> "No GPS on this unit"
     }
     Row(
         Modifier.padding(top = if (compact) 2.dp else 6.dp),
@@ -199,6 +201,7 @@ private fun GpsStatusLine(status: GpsStatus, hint: String?, iconSize: Dp, compac
                 GpsStatus.Fix -> "GPS fix"
                 GpsStatus.Searching -> "Searching for GPS"
                 GpsStatus.NoPermission -> "Location permission off"
+                GpsStatus.NoGps -> "No GPS on this unit"
             },
             tint = pin,
             modifier = Modifier.size(iconSize * 0.85f),

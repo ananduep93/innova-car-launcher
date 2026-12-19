@@ -44,6 +44,14 @@ class UpdateManager private constructor(private val app: Application, private va
 
     val currentVersion: String = BuildConfig.VERSION_NAME
 
+    /**
+     * True while the car is moving (set by the ViewModel from the GPS gauge). Downloads and installs
+     * are refused while it returns true: an install restarts the home screen and may show Android's
+     * "Update" screen, which must never happen while driving.
+     */
+    @Volatile
+    var isMoving: () -> Boolean = { false }
+
     init {
         // Leftover APK from a previous update: it is installed (or abandoned) by now.
         runCatching { updatesDir.listFiles()?.forEach { it.delete() } }
@@ -51,9 +59,9 @@ class UpdateManager private constructor(private val app: Application, private va
 
     /**
      * Quiet background check, on start-up and whenever the launcher comes back to the front (at most
-     * every [AUTO_CHECK_INTERVAL_MS]). If a newer release exists and "Install unknown apps" is allowed,
-     * it is downloaded and installed straight away: silently on Android 12+, with Android's one-tap
-     * "Update" screen on older versions. Without that permission it only shows a toast.
+     * every [AUTO_CHECK_INTERVAL_MS]). It ONLY checks: a newer release sets [UpdateState.Available],
+     * which shows a small badge by the clock. Nothing is downloaded or installed until the user taps
+     * "Download and install" in Settings, and never while the car is moving.
      */
     fun autoCheck() {
         val last = prefs.getLong(KEY_LAST_CHECK, 0L)
@@ -69,15 +77,10 @@ class UpdateManager private constructor(private val app: Application, private va
             prefs.edit().putLong(KEY_LAST_CHECK, System.currentTimeMillis()).apply()
             result.onSuccess { release ->
                 if (release != null && UpdateChecker.isNewer(release.tag, currentVersion)) {
-                    _state.value = UpdateState.Available(release)
-                    if (!manual) {
-                        if (UpdateInstaller.canInstall(app)) {
-                            app.toast("Updating Sport Launcher to ${release.tag}…")
-                            job = null
-                            downloadAndInstall(app, fromAutoCheck = true)
-                        } else {
-                            app.toast("Update ${release.tag} available. Long-press the clock, then tap Download and install.")
-                        }
+                    // A background check never replaces an install step the user already started.
+                    val busy = _state.value is UpdateState.NeedsPermission || _state.value is UpdateState.Installing
+                    if (manual || !busy) {
+                        _state.value = UpdateState.Available(release)
                     }
                 } else if (manual) {
                     _state.value = UpdateState.UpToDate(release?.tag)
@@ -88,14 +91,15 @@ class UpdateManager private constructor(private val app: Application, private va
         }
     }
 
-    /** Downloads the available release and starts the install. */
-    fun downloadAndInstall(context: Context, fromAutoCheck: Boolean = false) {
+    /** Downloads the available release and starts the install. Only ever called from the user's tap. */
+    fun downloadAndInstall(context: Context) {
+        if (refuseWhileMoving(context)) return
         val release = when (val s = _state.value) {
             is UpdateState.Available -> s.release
             is UpdateState.NeedsPermission -> return continueAfterPermission(context)
             else -> return
         }
-        if (!fromAutoCheck && job?.isActive == true) return
+        if (job?.isActive == true) return
         job = scope.launch {
             _state.value = UpdateState.Downloading(release, 0f)
             val apk = File(updatesDir.apply { mkdirs() }, "sport-launcher-update.apk")
@@ -109,8 +113,14 @@ class UpdateManager private constructor(private val app: Application, private va
             }
             if (!UpdateInstaller.canInstall(context)) {
                 _state.value = UpdateState.NeedsPermission(release, apk)
-                // Never jump to a settings screen on our own; only when the user tapped the button.
-                if (!fromAutoCheck) UpdateInstaller.openInstallPermissionSettings(context)
+                UpdateInstaller.openInstallPermissionSettings(context)
+                return@launch
+            }
+            // The car started moving during the download: install nothing. The user taps again when parked.
+            if (isMoving()) {
+                apk.delete()
+                _state.value = UpdateState.Available(release)
+                context.toast(PARK_MESSAGE)
                 return@launch
             }
             install(context, release, apk)
@@ -120,7 +130,15 @@ class UpdateManager private constructor(private val app: Application, private va
     /** Call when the Settings screen comes back to the front (e.g. after granting the permission). */
     fun continueAfterPermission(context: Context) {
         val s = _state.value as? UpdateState.NeedsPermission ?: return
+        if (isMoving()) return // the Settings button says "Park the car to update"
         if (UpdateInstaller.canInstall(context) && s.apk.isFile) install(context, s.release, s.apk)
+    }
+
+    /** True (with a toast) when the car is moving, so nothing is downloaded or installed. */
+    private fun refuseWhileMoving(context: Context): Boolean {
+        if (!isMoving()) return false
+        context.toast(PARK_MESSAGE)
+        return true
     }
 
     fun openPermissionSettings(context: Context) = UpdateInstaller.openInstallPermissionSettings(context)
@@ -135,6 +153,7 @@ class UpdateManager private constructor(private val app: Application, private va
     companion object {
         private const val KEY_LAST_CHECK = "last_check"
         private const val AUTO_CHECK_INTERVAL_MS = 3L * 60 * 60 * 1000
+        const val PARK_MESSAGE = "Park the car to update"
 
         @Volatile
         private var instance: UpdateManager? = null

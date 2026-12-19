@@ -45,6 +45,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -73,6 +76,7 @@ fun TopBar(
     modifier: Modifier = Modifier,
     onClockLongPress: (() -> Unit)? = null,
     centerLabel: String? = "Home",
+    updateBadge: Boolean = false,
 ) {
     val theme = LocalAppTheme.current
     val status = rememberConnectivity()
@@ -159,7 +163,7 @@ fun TopBar(
                 )
                 Spacer(Modifier.width(14.dp))
             }
-            Clock(height = height, onLongPress = onClockLongPress)
+            Clock(height = height, onLongPress = onClockLongPress, updateBadge = updateBadge)
         }
     }
 }
@@ -213,7 +217,7 @@ private fun TopBarAccents(modifier: Modifier) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Clock(height: Dp, onLongPress: (() -> Unit)?) {
+private fun Clock(height: Dp, onLongPress: (() -> Unit)?, updateBadge: Boolean = false) {
     val theme = LocalAppTheme.current
     val context = LocalContext.current
     val (now, refreshKey) = rememberMinuteClock()
@@ -248,6 +252,17 @@ private fun Clock(height: Dp, onLongPress: (() -> Unit)?) {
                 fontSize = (height.value * 0.24f).coerceIn(14f, 20f).sp,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(start = 6.dp, bottom = 4.dp),
+            )
+        }
+        if (updateBadge) {
+            // Small static dot: an update is available. Long-press the clock, then Updates in Settings.
+            Box(
+                Modifier
+                    .align(Alignment.Top)
+                    .padding(start = 6.dp, top = 6.dp)
+                    .size(10.dp)
+                    .background(theme.accent, CircleShape)
+                    .semantics { contentDescription = "Update available" },
             )
         }
     }
