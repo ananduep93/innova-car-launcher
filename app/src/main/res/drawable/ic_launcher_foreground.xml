@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Original mark: a slanted red "S" stripe pair. Not a Toyota logo. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#E10600"
+        android:pathData="M44,36 L74,36 L70,44 L40,44 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M40,50 L68,50 L64,58 L36,58 Z" />
+    <path
+        android:fillColor="#E10600"
+        android:pathData="M36,64 L66,64 L62,72 L32,72 Z" />
+</vector>

@@ -1,0 +1,5 @@
+<resources>
+    <!-- Only used by the window theme and launcher icon. Compose colours live in AppTheme.kt. -->
+    <color name="bg">#0B0B0D</color>
+    <color name="accent">#E10600</color>
+</resources>
