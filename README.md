@@ -22,7 +22,27 @@ See [PLAN.md](PLAN.md) for the full plan and the later phases.
   back to the stock launcher or make this one the default, plus the app version.
 - **BACK** on the home screen does nothing, like a normal home screen.
 
-No internet permission, no analytics, no Toyota logos or trademarked artwork.
+- **In-app updates** (from 0.1.1): Settings checks this repository's latest GitHub release, downloads
+  its APK and hands it to Android's installer. It also checks quietly on start, at most every 12 hours.
+
+No analytics, no accounts, no Toyota logos or trademarked artwork. The internet permission is used only
+to read this repository's public releases.
+
+## Updating
+
+1. Long-press the clock, then tap **Check for updates** (or wait for the "Update available" message).
+2. Tap **Download and install**.
+3. The first time, Android opens **Install unknown apps**: switch on **Allow from this source** for
+   Sport Launcher and go back. The install continues by itself.
+4. Android shows its own **Update** screen. Tap **Update**.
+
+Android only accepts an update signed with the same key as the installed app, so updates work only
+from one release APK to the next (not from a GitHub Actions debug build). Version 0.1.0 has no updater:
+install 0.1.1 by hand once, and later versions can then update themselves.
+
+**For whoever publishes a release:** the tag must be a higher version number than the installed one
+(for example `v0.1.2`, matching `versionName` in `app/build.gradle.kts`, with `versionCode` raised too),
+and the signed APK must be attached to the release before you click Publish.
 
 ## Get the APK
 

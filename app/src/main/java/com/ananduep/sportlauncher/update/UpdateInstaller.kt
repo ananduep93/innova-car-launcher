@@ -1,0 +1,101 @@
+package com.ananduep.sportlauncher.update
+
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageInstaller
+import android.net.Uri
+import android.provider.Settings
+import android.util.Log
+import com.ananduep.sportlauncher.data.toast
+import java.io.File
+
+/**
+ * Hands a downloaded APK to Android's PackageInstaller. Android shows its own "Update this app?"
+ * screen and only accepts the APK if it is signed with the same key as the installed app.
+ */
+object UpdateInstaller {
+    private const val TAG = "UpdateInstaller"
+    const val ACTION_INSTALL_STATUS = "com.ananduep.sportlauncher.INSTALL_STATUS"
+
+    /** Whether the user has allowed this app to install updates ("Install unknown apps"). */
+    fun canInstall(context: Context): Boolean = context.packageManager.canRequestPackageInstalls()
+
+    /** Opens the "Install unknown apps" switch for this app. */
+    fun openInstallPermissionSettings(context: Context) {
+        try {
+            context.startActivity(
+                Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        } catch (t: Throwable) {
+            context.toast("Allow \"Install unknown apps\" for Sport Launcher in Android Settings")
+        }
+    }
+
+    /** Starts the install. Returns false (with a toast) if it could not be started. */
+    fun install(context: Context, apk: File): Boolean {
+        val installer = context.packageManager.packageInstaller
+        var sessionId = -1
+        return try {
+            val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
+                setAppPackageName(context.packageName)
+                setSize(apk.length())
+            }
+            sessionId = installer.createSession(params)
+            installer.openSession(sessionId).use { session ->
+                apk.inputStream().use { input ->
+                    session.openWrite("update.apk", 0, apk.length()).use { out ->
+                        input.copyTo(out, 64 * 1024)
+                        session.fsync(out)
+                    }
+                }
+                val statusIntent = Intent(context, InstallResultReceiver::class.java).setAction(ACTION_INSTALL_STATUS)
+                val pending = PendingIntent.getBroadcast(
+                    context,
+                    sessionId,
+                    statusIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
+                )
+                session.commit(pending.intentSender)
+            }
+            true
+        } catch (t: Throwable) {
+            Log.w(TAG, "install failed", t)
+            if (sessionId >= 0) runCatching { installer.abandonSession(sessionId) }
+            context.toast("Could not start the update")
+            false
+        }
+    }
+}
+
+/** Receives PackageInstaller results: shows Android's confirm screen, or explains a failure. */
+class InstallResultReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        when (val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
+            PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+                @Suppress("DEPRECATION")
+                val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+                if (confirm != null) {
+                    try {
+                        context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    } catch (t: Throwable) {
+                        context.toast("Could not show the update screen")
+                    }
+                }
+            }
+            PackageInstaller.STATUS_SUCCESS -> context.toast("Sport Launcher updated")
+            PackageInstaller.STATUS_FAILURE_ABORTED -> context.toast("Update cancelled")
+            PackageInstaller.STATUS_FAILURE_CONFLICT,
+            PackageInstaller.STATUS_FAILURE_INCOMPATIBLE,
+            -> context.toast("Update refused: it is signed with a different key. Uninstall this build first.")
+            PackageInstaller.STATUS_FAILURE_STORAGE -> context.toast("Update failed: not enough storage")
+            else -> {
+                val msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
+                Log.w("InstallResultReceiver", "status $status: $msg")
+                context.toast("Update failed")
+            }
+        }
+    }
+}

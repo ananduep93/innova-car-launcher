@@ -14,6 +14,7 @@ import com.ananduep.sportlauncher.data.AppRepository
 import com.ananduep.sportlauncher.data.DefaultTiles
 import com.ananduep.sportlauncher.data.TileConfig
 import com.ananduep.sportlauncher.data.startSafely
+import com.ananduep.sportlauncher.update.UpdateManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,6 +38,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     private val iconCache: MutableMap<String, ImageBitmap> = ConcurrentHashMap()
     private val iconSizePx = (64 * app.resources.displayMetrics.density).toInt().coerceAtLeast(48)
     private var loadJob: Job? = null
+
+    val updates = UpdateManager(app, viewModelScope)
 
     private val _screen = MutableStateFlow(Screen.Home)
     val screen: StateFlow<Screen> = _screen.asStateFlow()
@@ -68,6 +71,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         }
         ContextCompat.registerReceiver(app, packageReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
         refreshApps()
+        // Debug builds are signed with a different key than releases, so they cannot update to one.
+        if (!BuildConfig.DEBUG) updates.autoCheck()
     }
 
     fun refreshApps() {

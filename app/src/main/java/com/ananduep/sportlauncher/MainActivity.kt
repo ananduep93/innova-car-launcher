@@ -80,6 +80,6 @@ private fun LauncherApp(vm: LauncherViewModel) {
             onBack = vm::goHome,
         )
 
-        Screen.Settings -> SettingsScreen(onBack = vm::goHome)
+        Screen.Settings -> SettingsScreen(updates = vm.updates, onBack = vm::goHome)
     }
 }
