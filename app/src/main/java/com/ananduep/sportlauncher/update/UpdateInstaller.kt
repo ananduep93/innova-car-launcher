@@ -38,6 +38,8 @@ object UpdateInstaller {
     /** Starts the install. Returns false (with a toast) if it could not be started. */
     fun install(context: Context, apk: File): Boolean {
         val installer = context.packageManager.packageInstaller
+        // An earlier attempt whose Update screen was closed leaves its session open: drop it first.
+        runCatching { installer.mySessions.forEach { installer.abandonSession(it.sessionId) } }
         var sessionId = -1
         return try {
             val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
@@ -94,16 +96,21 @@ class InstallResultReceiver : BroadcastReceiver() {
                 }
             }
             PackageInstaller.STATUS_SUCCESS -> context.toast("Sport Launcher updated")
-            PackageInstaller.STATUS_FAILURE_ABORTED -> context.toast("Update cancelled")
+            PackageInstaller.STATUS_FAILURE_ABORTED -> notDone(context, "Update cancelled. Tap Install update to try again.")
             PackageInstaller.STATUS_FAILURE_CONFLICT,
             PackageInstaller.STATUS_FAILURE_INCOMPATIBLE,
-            -> context.toast("Update refused: it is signed with a different key. Uninstall this build first.")
-            PackageInstaller.STATUS_FAILURE_STORAGE -> context.toast("Update failed: not enough storage")
+            -> notDone(context, "Update refused: it is signed with a different key. Uninstall this build first.")
+            PackageInstaller.STATUS_FAILURE_STORAGE -> notDone(context, "Update failed: not enough storage.")
             else -> {
                 val msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
                 Log.w("InstallResultReceiver", "status $status: $msg")
-                context.toast("Update failed")
+                notDone(context, "Update failed. Tap Install update to try again.")
             }
         }
+    }
+
+    private fun notDone(context: Context, message: String) {
+        context.toast(message)
+        (context.applicationContext as? android.app.Application)?.let { UpdateManager.get(it).onInstallNotDone(message) }
     }
 }

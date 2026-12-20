@@ -33,6 +33,8 @@ import com.ananduep.sportlauncher.data.toast
 import com.ananduep.sportlauncher.media.MediaListenerService
 import com.ananduep.sportlauncher.ui.apps.AllAppsScreen
 import com.ananduep.sportlauncher.ui.audio.AudioScreen
+import com.ananduep.sportlauncher.ui.media.DockPlace
+import com.ananduep.sportlauncher.ui.media.NowPlayingScreen
 import com.ananduep.sportlauncher.ui.edit.EditShortcutsScreen
 import com.ananduep.sportlauncher.ui.home.HomeScreen
 import com.ananduep.sportlauncher.ui.home.LocationPrompt
@@ -188,6 +190,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         vm.updates.continueAfterPermission(this)
+        vm.updates.onLauncherResumed() // Android's Update screen closed without an answer
         vm.checkDefaultHome(this)
         vm.speed.onPermissionChanged() // may have been changed in Android Settings meanwhile
         vm.nowPlaying.refresh() // Notification access may have just been switched on
@@ -296,7 +299,7 @@ private fun LauncherApp(
                 onPlayPause = vm.nowPlaying::playPause,
                 onNext = vm.nowPlaying::next,
                 nowPlaying = nowPlaying,
-                onNowPlayingClick = { vm.openNowPlaying(context) },
+                onNowPlayingClick = vm::openNowPlayingScreen,
                 onAllApps = { vm.show(Screen.AllApps) },
                 onOpenSettings = { vm.show(Screen.Settings) },
                 updateAvailable = updateState is UpdateState.Available || updateState is UpdateState.NeedsPermission,
@@ -310,6 +313,35 @@ private fun LauncherApp(
                 volume = volumeState,
                 onVolumeStep = vm.volume::step,
             )
+
+            Screen.NowPlaying -> {
+                val showQueue by vm.showQueue.collectAsStateWithLifecycle()
+                NowPlayingScreen(
+                    nowPlaying = nowPlaying,
+                    volume = volumeState,
+                    onVolume = vm.volume::setPercent,
+                    onPrevious = vm.nowPlaying::previous,
+                    onPlayPause = vm.nowPlaying::playPause,
+                    onNext = vm.nowPlaying::next,
+                    onSeek = vm.nowPlaying::seekTo,
+                    onLike = vm.nowPlaying::setLiked,
+                    onPlayQueueItem = vm.nowPlaying::playQueueItem,
+                    onOpenPlayer = { vm.openNowPlaying(context) },
+                    onNoAccess = onOpenNotificationAccess,
+                    showQueue = showQueue,
+                    onShowQueue = vm::setShowQueue,
+                    onDock = { place ->
+                        when (place) {
+                            DockPlace.Home -> vm.goHome()
+                            DockPlace.Library -> vm.openNowPlaying(context)
+                            DockPlace.Music -> vm.setShowQueue(false)
+                            DockPlace.Queue -> vm.setShowQueue(true)
+                            DockPlace.Sound -> tiles.firstOrNull { it.id == "sound" }?.let { vm.openTile(context, it) }
+                            DockPlace.Settings -> vm.show(Screen.Settings)
+                        }
+                    },
+                )
+            }
 
             Screen.Audio -> {
                 val sources by vm.audioSources.collectAsStateWithLifecycle()

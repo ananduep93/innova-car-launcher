@@ -102,6 +102,21 @@ class VolumeTracker(context: Context) {
         refresh()
     }
 
+    /** Set the media volume to [percent] (0..100), rounded to the unit's nearest step. */
+    fun setPercent(percent: Int) {
+        val audio = am ?: return
+        val s = _state.value
+        if (!s.available || s.fixed || s.max <= 0) return
+        val level = ((percent.coerceIn(0, 100) * s.max + 50) / 100).coerceIn(0, s.max)
+        if (level == s.level) return
+        try {
+            audio.setStreamVolume(AudioManager.STREAM_MUSIC, level, 0)
+        } catch (t: Throwable) {
+            Log.w(TAG, "setStreamVolume failed", t)
+        }
+        refresh()
+    }
+
     private fun read(): VolumeState {
         val audio = am ?: return VolumeState(available = false)
         return try {
