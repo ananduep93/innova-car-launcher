@@ -42,7 +42,11 @@ jobs:
           BT="$ANDROID_HOME/build-tools/36.0.0"
           # The Android Gradle plugin leaves out the v1 signature when minSdk is 24 or more, even when
           # asked for it, so sign again with apksigner (same debug key) with v1 and v2 switched on.
-          "$BT/apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:android \
+          # Where the Gradle plugin keeps its debug key depends on the version, so look it up.
+          KS=$(find "$HOME" -name debug.keystore -type f 2>/dev/null | head -n 1)
+          test -n "$KS" || { echo "::error::Debug keystore not found"; exit 1; }
+          echo "Debug key: $KS"
+          "$BT/apksigner" sign --ks "$KS" --ks-pass pass:android \
             --ks-key-alias androiddebugkey --key-pass pass:android \
             --v1-signing-enabled true --v2-signing-enabled true --min-sdk-version 26 "$APK"
           "$BT/apksigner" verify -v --min-sdk-version 26 "$APK" | tee verify.txt
