@@ -29,6 +29,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -50,6 +51,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ananduep.sportlauncher.R
@@ -82,41 +85,27 @@ fun AllAppsScreen(
     onDock: (DockPlace) -> Unit = {},
 ) {
     val theme = LocalAppTheme.current
-    var tabName by rememberSaveable { mutableStateOf(AppTab.CAR.name) }
+    var tabName by rememberSaveable { mutableStateOf(AppTab.ALL.name) }
     val tab = AppTab.valueOf(tabName)
     val shown = remember(apps, tab) { AppGroups.filter(apps, tab) }
     var menuFor by remember { mutableStateOf<AppEntry?>(null) }
     MediaShell(selected = DockPlace.Home, onDock = onDock) { shell ->
-        val gap = if (shell.compact) 8.dp else 14.dp
+        val compact = shell.compact
+        // Design picture: a slim "APPS" title and a grid of big app icons. Car / Media / All are
+        // small chips at the end of the title line so the grid keeps the room.
         Row(verticalAlignment = Alignment.CenterVertically) {
-            ScreenTitle(R.drawable.ic_apps, if (loaded) "APPS (${apps.size})" else "APPS", Modifier.weight(1f))
-            // Debug toggle: the whole row is the touch target, not just the small switch.
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .height(MinTouch)
-                    .clip(RoundedCornerShape(12.dp))
-                    .clickable(role = Role.Switch) { onDebugChange(!debugPackages) }
-                    .padding(horizontal = 12.dp),
-            ) {
-                Text("Debug: list apps", color = theme.textSecondary, fontSize = 15.sp)
-                Spacer(Modifier.width(10.dp))
-                Switch(
-                    checked = debugPackages,
-                    onCheckedChange = onDebugChange,
-                    colors = SwitchDefaults.colors(
-                        checkedTrackColor = theme.accent,
-                        checkedThumbColor = theme.textPrimary,
-                        uncheckedTrackColor = theme.card,
-                        uncheckedThumbColor = theme.textSecondary,
-                        uncheckedBorderColor = theme.cardBorder,
-                    ),
+            ScreenTitle(R.drawable.ic_apps, "APPS", Modifier.weight(1f), compact = compact)
+            if (loaded) {
+                Spacer(Modifier.width(8.dp))
+                AppChips(
+                    selected = tab,
+                    counts = AppTab.entries.associateWith { AppGroups.filter(apps, it).size },
+                    compact = compact,
+                    onSelect = { tabName = it.name },
                 )
             }
         }
-        Spacer(Modifier.height(gap))
-        AppTabs(selected = tab, counts = AppTab.entries.associateWith { AppGroups.filter(apps, it).size }, onSelect = { tabName = it.name })
-        Spacer(Modifier.height(gap))
+        Spacer(Modifier.height(if (compact) 4.dp else 10.dp))
         if (!loaded) {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Text("Loading apps…", color = theme.textSecondary, fontSize = 18.sp)
@@ -124,24 +113,24 @@ fun AllAppsScreen(
         } else if (shown.isEmpty()) {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Text(
-                    if (apps.isEmpty()) "No apps found" else "No ${tab.title} apps found. Try the All tab.",
+                    if (apps.isEmpty()) "No apps found" else "No ${tab.title} apps found. Try All.",
                     color = theme.textSecondary,
                     fontSize = 18.sp,
                 )
             }
         } else {
             LazyVerticalGrid(
-                columns = appGridColumns(shell.compact),
+                columns = GridCells.Adaptive(if (compact) 96.dp else 136.dp),
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
-                contentPadding = PaddingValues(bottom = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(gap),
-                verticalArrangement = Arrangement.spacedBy(gap),
+                contentPadding = PaddingValues(top = 4.dp, bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 8.dp),
             ) {
                 items(shown, key = { it.key }) { app ->
-                    AppCell(
+                    AppIconCell(
                         app = app,
+                        iconSize = if (compact) 56.dp else 84.dp,
                         showPackage = debugPackages,
                         onClick = { onAppClick(app) },
                         onLongClick = { menuFor = app },
@@ -168,28 +157,114 @@ fun AllAppsScreen(
     }
 }
 
-/** Car / Media / All, as big tabs a driver can hit (PLAN.md 4.4). */
+/** Car / Media / All as small chips beside the title. The Apps screen opens only when parked. */
 @Composable
-private fun AppTabs(selected: AppTab, counts: Map<AppTab, Int>, onSelect: (AppTab) -> Unit) {
+private fun AppChips(selected: AppTab, counts: Map<AppTab, Int>, compact: Boolean, onSelect: (AppTab) -> Unit) {
     val theme = LocalAppTheme.current
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         AppTab.entries.forEach { tab ->
             val on = tab == selected
             PressableSurface(
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(50),
                 onClick = { onSelect(tab) },
                 label = "${tab.title} apps",
-                modifier = Modifier.height(MinTouch).widthIn(min = 150.dp),
+                modifier = Modifier.height(48.dp),
                 borderColor = if (on) theme.accent else theme.cardBorder,
             ) {
                 Text(
-                    "${tab.title} (${counts[tab] ?: 0})",
-                    color = if (on) theme.accent else theme.textPrimary,
-                    fontSize = 19.sp,
-                    fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold,
-                    modifier = Modifier.padding(horizontal = 18.dp),
+                    "${tab.title} ${counts[tab] ?: 0}",
+                    color = if (on) theme.accent else theme.textSecondary,
+                    fontSize = if (compact) 14.sp else 16.sp,
+                    fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
+                    maxLines = 1,
+                    modifier = Modifier.padding(horizontal = if (compact) 12.dp else 18.dp),
                 )
             }
+        }
+    }
+}
+
+/**
+ * One app in the Apps grid, as in the design picture: the app's own icon, big, with its name under
+ * it. A soft accent circle shows while pressed.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun AppIconCell(
+    app: AppEntry,
+    iconSize: Dp,
+    showPackage: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+) {
+    val theme = LocalAppTheme.current
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .combinedClickable(
+                interactionSource = interaction,
+                indication = null,
+                role = Role.Button,
+                onClickLabel = "Open ${app.label}",
+                onLongClick = onLongClick,
+                onLongClickLabel = "More options for ${app.label}",
+                onClick = onClick,
+            )
+            .padding(vertical = 8.dp, horizontal = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            Modifier
+                .size(iconSize * 1.18f)
+                .clip(CircleShape)
+                .background(if (pressed) theme.accent.copy(alpha = 0.25f) else Color.Transparent),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (app.icon != null) {
+                Image(
+                    bitmap = app.icon,
+                    contentDescription = null,
+                    filterQuality = FilterQuality.Medium,
+                    modifier = Modifier.size(iconSize),
+                )
+            } else {
+                Box(
+                    Modifier
+                        .size(iconSize)
+                        .clip(RoundedCornerShape(iconSize * 0.24f))
+                        .background(theme.card)
+                        .border(1.dp, theme.accent.copy(alpha = 0.55f), RoundedCornerShape(iconSize * 0.24f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_apps),
+                        contentDescription = null,
+                        tint = theme.textSecondary,
+                        modifier = Modifier.size(iconSize * 0.45f),
+                    )
+                }
+            }
+        }
+        Text(
+            text = app.label,
+            color = theme.textPrimary,
+            fontSize = if (iconSize < 70.dp) 14.sp else 17.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+        )
+        if (showPackage) {
+            Text(
+                text = app.packageName,
+                color = theme.accent,
+                fontSize = 11.sp,
+                maxLines = 2,
+                textAlign = TextAlign.Center,
+                lineHeight = 13.sp,
+            )
         }
     }
 }
