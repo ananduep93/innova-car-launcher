@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.media.MediaMetadata
+import android.media.Rating
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
@@ -38,6 +39,14 @@ data class NowPlaying(
     val positionMs: Long = 0,
     val positionAt: Long = 0,
     val rate: Float = 0f,
+    /** The player accepts a new position (seek bar can be dragged). */
+    val canSeek: Boolean = false,
+    /** The player takes a heart (like) rating; [liked] is the current one. */
+    val canLike: Boolean = false,
+    val liked: Boolean = false,
+    /** Up-next list the player shares, if any (at most 50), and the item playing now. */
+    val queue: List<QueueEntry> = emptyList(),
+    val activeQueueId: Long = -1,
 ) {
     val hasSession get() = packageName != null
 
@@ -48,6 +57,9 @@ data class NowPlaying(
         return if (durationMs > 0) p.coerceIn(0, durationMs) else p.coerceAtLeast(0)
     }
 }
+
+/** One item of the player's queue. */
+data class QueueEntry(val id: Long, val title: String, val subtitle: String?)
 
 /**
  * Follows the active (or most recently playing) media session through callbacks only: no polling.
@@ -70,7 +82,8 @@ class NowPlayingTracker(private val context: Context, private val scope: Corouti
 
     private var artJob: Job? = null
     private var artKey: Any? = null
-    private val artSizePx = (72 * context.resources.displayMetrics.density).toInt().coerceIn(48, 160)
+    // Big enough for the Now Playing screen's album art; still small in memory (at most 480 px).
+    private val artSizePx = (300 * context.resources.displayMetrics.density).toInt().coerceIn(96, 480)
 
     private val sessionsListener = MediaSessionManager.OnActiveSessionsChangedListener { list ->
         onSessions(list.orEmpty())
@@ -148,6 +161,7 @@ class NowPlayingTracker(private val context: Context, private val scope: Corouti
         val cb = object : MediaController.Callback() {
             override fun onPlaybackStateChanged(state: PlaybackState?) = pick()
             override fun onMetadataChanged(metadata: MediaMetadata?) = pick()
+            override fun onQueueChanged(queue: MutableList<android.media.session.MediaSession.QueueItem>?) = pick()
             override fun onSessionDestroyed() {
                 detach(c)
                 pick()
@@ -234,6 +248,30 @@ class NowPlayingTracker(private val context: Context, private val scope: Corouti
             positionMs = ps?.position?.takeIf { it >= 0 } ?: 0L,
             positionAt = ps?.lastPositionUpdateTime?.takeIf { it > 0 } ?: SystemClock.elapsedRealtime(),
             rate = ps?.playbackSpeed?.takeIf { it > 0f } ?: 1f,
+            canSeek = ps != null && (ps.actions and PlaybackState.ACTION_SEEK_TO) != 0L && duration > 0,
+            canLike = try {
+                c.ratingType == Rating.RATING_HEART &&
+                    (ps == null || (ps.actions and PlaybackState.ACTION_SET_RATING) != 0L)
+            } catch (_: Throwable) {
+                false
+            },
+            liked = try {
+                md?.getRating(MediaMetadata.METADATA_KEY_USER_RATING)?.hasHeart() == true
+            } catch (_: Throwable) {
+                false
+            },
+            queue = try {
+                c.queue.orEmpty().take(MAX_QUEUE).map { q ->
+                    QueueEntry(
+                        id = q.queueId,
+                        title = q.description.title?.toString().orEmpty().ifBlank { "Track" },
+                        subtitle = q.description.subtitle?.toString()?.takeIf { it.isNotBlank() },
+                    )
+                }
+            } catch (_: Throwable) {
+                emptyList()
+            },
+            activeQueueId = ps?.activeQueueItemId ?: -1,
         )
         if (next != _state.value) _state.value = next
         if (!keepArt) loadArt(bitmap, key, c.packageName)
@@ -279,6 +317,15 @@ class NowPlayingTracker(private val context: Context, private val scope: Corouti
     fun playPause() = control({
         if (isPlaying(it)) it.transportControls.pause() else it.transportControls.play()
     }) { MediaKeys.playPause(context) }
+
+    /** Jump to [positionMs] in the current track (only when the player allows it). */
+    fun seekTo(positionMs: Long) = control({ it.transportControls.seekTo(positionMs.coerceAtLeast(0)) }) {}
+
+    /** Heart (like) the current track, or take the heart off. */
+    fun setLiked(liked: Boolean) = control({ it.transportControls.setRating(Rating.newHeartRating(liked)) }) {}
+
+    /** Play an item from the player's queue. */
+    fun playQueueItem(id: Long) = control({ it.transportControls.skipToQueueItem(id) }) {}
 
     private fun control(action: (MediaController) -> Unit, fallback: () -> Unit) {
         val c = current
@@ -343,6 +390,7 @@ class NowPlayingTracker(private val context: Context, private val scope: Corouti
     }
 
     companion object {
+        private const val MAX_QUEUE = 50
         private const val TAG = "NowPlaying"
     }
 }

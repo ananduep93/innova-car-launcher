@@ -272,7 +272,21 @@ private fun UpdatesSection(updates: UpdateManager, modifier: Modifier = Modifier
                 )
                 SettingsButton("Open permission setting", { updates.openPermissionSettings(context) })
             }
-            is UpdateState.Installing -> StatusText("Confirm the update on the Android screen…")
+            is UpdateState.Installing -> {
+                StatusText("Confirm the update on the Android screen…")
+                Text(
+                    "Closed it by mistake? Tap below to show it again.",
+                    color = theme.textSecondary,
+                    fontSize = 15.sp,
+                )
+                SettingsButton("Show the update screen again", { updates.installAgain(context) })
+                SettingsButton("Cancel the update", { updates.cancelInstall() })
+            }
+            is UpdateState.ReadyToInstall -> {
+                StatusText(s.message, highlight = true)
+                SettingsButton("Install update (${s.release.tag})", { updates.installAgain(context) })
+                SettingsButton("Cancel the update", { updates.cancelInstall() })
+            }
             is UpdateState.Failed -> {
                 StatusText(s.message, highlight = true)
                 SettingsButton("Try again", { updates.check() })

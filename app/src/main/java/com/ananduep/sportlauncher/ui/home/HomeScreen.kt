@@ -186,7 +186,7 @@ fun HomeScreen(
 
 /** Glowing line over the dock that curves down at both ends, as in the design. Drawn once. */
 @Composable
-private fun DockGlow(modifier: Modifier) {
+internal fun DockGlow(modifier: Modifier) {
     val theme = LocalAppTheme.current
     Canvas(modifier) {
         val w = size.width

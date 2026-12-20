@@ -44,7 +44,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 
-enum class Screen { Home, AllApps, Settings, EditShortcuts, Audio }
+enum class Screen { Home, AllApps, Settings, EditShortcuts, Audio, NowPlaying }
 
 data class AppsState(
     val apps: List<AppEntry> = emptyList(),
@@ -94,7 +94,25 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         _showMediaPrompt.value = show
     }
 
-    /** Tap on the now-playing text: the app that owns the session, else the Music tile's app. */
+    /** Now Playing screen: the queue list instead of the song details. */
+    private val _showQueue = MutableStateFlow(false)
+    val showQueue: StateFlow<Boolean> = _showQueue.asStateFlow()
+
+    fun setShowQueue(show: Boolean) {
+        _showQueue.value = show
+    }
+
+    /** Music bar on home: the Now Playing screen (needs Notification access to show the song). */
+    fun openNowPlayingScreen() {
+        if (!nowPlaying.state.value.hasAccess) {
+            _showMediaPrompt.value = true
+            return
+        }
+        _showQueue.value = false
+        show(Screen.NowPlaying)
+    }
+
+    /** Tap on the album art (or Library): the app that owns the session, else the Music tile's app. */
     fun openNowPlaying(context: Context) {
         if (!nowPlaying.state.value.hasAccess) {
             _showMediaPrompt.value = true

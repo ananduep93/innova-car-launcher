@@ -22,7 +22,13 @@ sealed interface UpdateState {
     data class Downloading(val release: ReleaseInfo, val progress: Float) : UpdateState
     /** Downloaded, waiting for the user to allow "Install unknown apps" for this app. */
     data class NeedsPermission(val release: ReleaseInfo, val apk: File) : UpdateState
-    data class Installing(val release: ReleaseInfo) : UpdateState
+    /** Handed to Android's installer; [since] is when (System.currentTimeMillis). */
+    data class Installing(val release: ReleaseInfo, val apk: File, val since: Long) : UpdateState
+    /**
+     * Downloaded and checked, but Android's Update screen was closed or the install failed. The APK
+     * is kept, so "Install update" opens Android's screen again without downloading.
+     */
+    data class ReadyToInstall(val release: ReleaseInfo, val apk: File, val message: String) : UpdateState
     data class Failed(val message: String) : UpdateState
 }
 
@@ -78,7 +84,9 @@ class UpdateManager private constructor(private val app: Application, private va
             result.onSuccess { release ->
                 if (release != null && UpdateChecker.isNewer(release.tag, currentVersion)) {
                     // A background check never replaces an install step the user already started.
-                    val busy = _state.value is UpdateState.NeedsPermission || _state.value is UpdateState.Installing
+                    val busy = _state.value is UpdateState.NeedsPermission ||
+                        _state.value is UpdateState.Installing ||
+                        _state.value is UpdateState.ReadyToInstall
                     if (manual || !busy) {
                         _state.value = UpdateState.Available(release)
                     }
@@ -144,15 +152,70 @@ class UpdateManager private constructor(private val app: Application, private va
     fun openPermissionSettings(context: Context) = UpdateInstaller.openInstallPermissionSettings(context)
 
     private fun install(context: Context, release: ReleaseInfo, apk: File) {
-        _state.value = UpdateState.Installing(release)
+        _state.value = UpdateState.Installing(release, apk, System.currentTimeMillis())
         if (!UpdateInstaller.install(context, apk)) {
+            _state.value = UpdateState.ReadyToInstall(release, apk, "The update could not start. Tap Install update to try again.")
+        }
+    }
+
+    /**
+     * "Install update" (after Android's screen was closed) or "Show the update screen again": opens
+     * Android's Update screen again with the APK already downloaded. Parked only.
+     */
+    fun installAgain(context: Context) {
+        if (refuseWhileMoving(context)) return
+        val (release, apk) = when (val s = _state.value) {
+            is UpdateState.ReadyToInstall -> s.release to s.apk
+            is UpdateState.Installing -> s.release to s.apk
+            else -> return
+        }
+        if (!apk.isFile) {
+            // The downloaded file is gone (the unit cleared the cache): download again.
             _state.value = UpdateState.Available(release)
+            downloadAndInstall(context)
+            return
+        }
+        if (!UpdateInstaller.canInstall(context)) {
+            _state.value = UpdateState.NeedsPermission(release, apk)
+            UpdateInstaller.openInstallPermissionSettings(context)
+            return
+        }
+        install(context, release, apk)
+    }
+
+    /** "Cancel": drops the downloaded update. The red dot stays, so it can be installed later. */
+    fun cancelInstall() {
+        val release = when (val s = _state.value) {
+            is UpdateState.ReadyToInstall -> s.release
+            is UpdateState.Installing -> s.release
+            is UpdateState.NeedsPermission -> s.release
+            else -> return
+        }
+        runCatching { updatesDir.listFiles()?.forEach { it.delete() } }
+        _state.value = UpdateState.Available(release)
+    }
+
+    /** From InstallResultReceiver: Android's installer finished without installing (closed, cancelled or failed). */
+    fun onInstallNotDone(message: String) {
+        val s = _state.value as? UpdateState.Installing ?: return
+        _state.value = UpdateState.ReadyToInstall(s.release, s.apk, message)
+    }
+
+    /**
+     * From MainActivity.onResume: back on the launcher while still "Installing" means Android's screen
+     * was closed without an answer (some firmwares send no result then), so offer to install again.
+     */
+    fun onLauncherResumed() {
+        val s = _state.value as? UpdateState.Installing ?: return
+        if (System.currentTimeMillis() - s.since > RESUME_GRACE_MS) {
+            _state.value = UpdateState.ReadyToInstall(s.release, s.apk, "The update was not installed. Tap Install update to try again.")
         }
     }
 
     companion object {
         private const val KEY_LAST_CHECK = "last_check"
         private const val AUTO_CHECK_INTERVAL_MS = 3L * 60 * 60 * 1000
+        private const val RESUME_GRACE_MS = 3_000L
         const val PARK_MESSAGE = "Park the car to update"
 
         @Volatile
