@@ -100,6 +100,9 @@ class SpeedTracker(context: Context, private val scope: CoroutineScope) {
         unlisten()
     }
 
+    /** The latest GPS fix while the home screen is visible (for the weather), or null. */
+    fun lastLocation(): Location? = lastFix
+
     /** Call after the permission may have changed (permission result, back from Settings). */
     fun onPermissionChanged() {
         if (wanted) listen()

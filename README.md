@@ -8,13 +8,23 @@ permissions, and the stock home screen stays installed, so you can switch back a
 
 See [PLAN.md](PLAN.md) for the full plan. All six phases are built.
 
-## What it does (0.6.0)
+## What it does (0.7.0)
 
-- **Two themes** (phase 6): **Sport red** (carbon background, red accents, italic "SPORT") and
+- **New home screen** (0.7.0): speed dial on the left, big clock, date and weather in the middle,
+  the car's volume on the right, a Navigation bar and a Music bar, and a dock of shortcuts.
+- **Weather** (0.7.0): temperature and sky under the clock, from Open-Meteo (free, no account). Only
+  a position rounded to about 11 km is sent, at most every 30 minutes and only while the home screen
+  is visible. Tap it to refresh. It needs Location and internet; without them it says why.
+- **Volume** (0.7.0): shows the media volume (what the car's speakers play at) as a percentage, with
+  − and + buttons, and follows the steering-wheel and side-rail buttons. Some head units keep the
+  volume in the car's own processor (MCU) instead of Android: there the dial may not move with the
+  knob, or the buttons may not change the speakers, and units that lock the volume show
+  "Use the car's volume knob" instead of the buttons.
+- **Three themes**: **Blue glow** (black with blue glowing edges, the new design and the default), **Sport red** (carbon background, red accents, italic "SPORT") and
   **Classic black** (plain black, white and silver, no glow, inspired by the new Fortuner's factory
   screen). Switch in Settings > Look. No Toyota names or logos are used.
-- **Home screen**: Bluetooth and Wi-Fi status, clock and date. Three big cards (GPS speed gauge,
-  Navigation, Music) and a row of shortcuts (Apps, Audio, CarPlay, Radio, Phone, Sound, Settings).
+- **Home screen**: top bar with Bluetooth and Wi-Fi status and the **Car home** button; the dock has
+  Apps, Audio, CarPlay, Radio, Phone, Sound and Settings.
 - **Audio sources** (phase 6): one screen with big buttons for FM Radio, USB Music, Bluetooth Audio,
   AUX, Spotify and YouTube Music, showing only the ones found on the unit. Each opens that app.
 - **GPS speed gauge** (phase 3): live speed from the unit's GPS, lightly smoothed, in km/h or mph.
@@ -46,7 +56,7 @@ See [PLAN.md](PLAN.md) for the full plan. All six phases are built.
 - **BACK** on the home screen does nothing, like a normal home screen. **HOME** closes any open screen.
 
 No analytics, no accounts, no Toyota logos or trademarked artwork. The internet permission is used only
-to read this repository's public releases.
+to read this repository's public releases and to get the weather from Open-Meteo.
 
 ## Updating
 

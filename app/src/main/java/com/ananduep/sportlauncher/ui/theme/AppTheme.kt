@@ -92,15 +92,43 @@ val ClassicBlackTheme = AppTheme(
     artBackdrop = Color(0xFF1A1C20),
 )
 
+/**
+ * Blue glow (0.7.0): black with electric-blue glowing edges, from the design picture Anandu's friend
+ * chose. Original wording only: no Toyota names or logos.
+ */
+val BlueGlowTheme = AppTheme(
+    key = "blue_glow",
+    name = "Blue glow",
+    background = Color(0xFF020306),
+    backgroundWeave = Color(0xFF020306),
+    card = Color(0xFF060B14),
+    cardPressed = Color(0xFF0D1A2E),
+    cardBorder = Color(0xFF16345C),
+    accent = Color(0xFF2E8BFF),
+    accentDim = Color(0xFF0B2A55),
+    textPrimary = Color(0xFFFFFFFF),
+    textSecondary = Color(0xFFB9C6DA),
+    gaugeRing = Color(0xFF0A1322),
+    gaugeTrack = Color(0xFF15253D),
+    gaugeTick = Color(0xFF7E92B2),
+    glowAlpha = 0.7f,
+    glowAlphaPressed = 1f,
+    wordmark = "SPORT",
+    wordmarkItalic = true,
+    showAccentLines = false,
+    artBackdrop = Color(0xFF0A1A33),
+)
+
 /** Every theme, in the order Settings shows them. */
-val AllThemes: List<AppTheme> = listOf(SportRedTheme, ClassicBlackTheme)
+val AllThemes: List<AppTheme> = listOf(BlueGlowTheme, SportRedTheme, ClassicBlackTheme)
 
-fun themeByKey(key: String?): AppTheme = AllThemes.firstOrNull { it.key == key } ?: SportRedTheme
+/** A saved choice keeps its theme; a unit that never picked one gets Blue glow (the new design). */
+fun themeByKey(key: String?): AppTheme = AllThemes.firstOrNull { it.key == key } ?: BlueGlowTheme
 
-val LocalAppTheme = staticCompositionLocalOf { SportRedTheme }
+val LocalAppTheme = staticCompositionLocalOf { BlueGlowTheme }
 
 @Composable
-fun SportLauncherTheme(theme: AppTheme = SportRedTheme, content: @Composable () -> Unit) {
+fun SportLauncherTheme(theme: AppTheme = BlueGlowTheme, content: @Composable () -> Unit) {
     val scheme = darkColorScheme(
         primary = theme.accent,
         onPrimary = theme.textPrimary,

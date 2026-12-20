@@ -25,9 +25,11 @@ import com.ananduep.sportlauncher.data.TileOverride
 import com.ananduep.sportlauncher.data.startSafely
 import com.ananduep.sportlauncher.data.toast
 import com.ananduep.sportlauncher.ui.theme.AppTheme
-import com.ananduep.sportlauncher.ui.theme.SportRedTheme
+import com.ananduep.sportlauncher.ui.theme.BlueGlowTheme
 import com.ananduep.sportlauncher.ui.theme.themeByKey
 import com.ananduep.sportlauncher.update.UpdateManager
+import com.ananduep.sportlauncher.audio.VolumeTracker
+import com.ananduep.sportlauncher.weather.WeatherTracker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -64,6 +66,12 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Now playing from media sessions; MainActivity starts it in onStart and stops it in onStop. */
     val nowPlaying = NowPlayingTracker(app, viewModelScope)
+
+    /** Weather under the clock; MainActivity starts it in onStart and stops it in onStop. */
+    val weather = WeatherTracker(app, viewModelScope) { speed.lastLocation() }
+
+    /** The car's media volume for the volume dial; started and stopped with the screen. */
+    val volume = VolumeTracker(app)
 
     /**
      * True while the GPS gauge shows more than [PARKED_MAX_KMH]. No GPS fix counts as parked, so a
@@ -106,7 +114,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The chosen look (Sport red or Classic black). */
     val theme: StateFlow<AppTheme> =
-        store.themeKey.map { themeByKey(it) }.stateIn(viewModelScope, SharingStarted.Eagerly, SportRedTheme)
+        store.themeKey.map { themeByKey(it) }.stateIn(viewModelScope, SharingStarted.Eagerly, BlueGlowTheme)
 
     val nightDim: StateFlow<NightDim> = store.nightDim.stateIn(viewModelScope, SharingStarted.Eagerly, NightDim.OFF)
 
@@ -396,6 +404,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         if (updates.isMoving === movingCheck) updates.isMoving = { false }
         speed.stop()
         nowPlaying.stop()
+        weather.stop()
+        volume.stop()
         try {
             getApplication<Application>().unregisterReceiver(packageReceiver)
         } catch (_: Throwable) {

@@ -191,6 +191,7 @@ class MainActivity : ComponentActivity() {
         vm.checkDefaultHome(this)
         vm.speed.onPermissionChanged() // may have been changed in Android Settings meanwhile
         vm.nowPlaying.refresh() // Notification access may have just been switched on
+        vm.volume.refresh() // the volume may have been changed in another app
         // Debug builds are signed with a different key than releases, so they cannot update to one.
         if (!BuildConfig.DEBUG) vm.updates.autoCheck()
     }
@@ -200,11 +201,15 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         vm.speed.start()
         vm.nowPlaying.start()
+        vm.weather.start()
+        vm.volume.start()
     }
 
     override fun onStop() {
         vm.speed.stop()
         vm.nowPlaying.stop()
+        vm.weather.stop()
+        vm.volume.stop()
         super.onStop()
     }
 
@@ -243,6 +248,8 @@ private fun LauncherApp(
     val nightDim by vm.nightDim.collectAsStateWithLifecycle()
     val hideBars by vm.hideSystemBars.collectAsStateWithLifecycle()
     val speedWarn by vm.speedWarnKmh.collectAsStateWithLifecycle()
+    val weatherState by vm.weather.state.collectAsStateWithLifecycle()
+    val volumeState by vm.volume.state.collectAsStateWithLifecycle()
     val overSpeed = speedWarn > 0 && (speedState.kmh ?: 0) > speedWarn
 
     // The hour of the day, for "Night only" dimming. Updated once a minute while it is in use.
@@ -296,6 +303,12 @@ private fun LauncherApp(
                 onAudio = { vm.show(Screen.Audio) },
                 speedWarning = overSpeed,
                 onStockHome = { HomeRole.openStockHome(context) },
+                weather = weatherState,
+                onWeatherClick = {
+                    if (speedState.status == GpsStatus.NoPermission) onRequestLocation(true) else vm.weather.refresh()
+                },
+                volume = volumeState,
+                onVolumeStep = vm.volume::step,
             )
 
             Screen.Audio -> {
