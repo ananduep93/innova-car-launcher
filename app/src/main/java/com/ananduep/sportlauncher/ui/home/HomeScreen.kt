@@ -68,6 +68,7 @@ fun HomeScreen(
     onAllApps: () -> Unit,
     onOpenSettings: () -> Unit,
     updateAvailable: Boolean = false,
+    onAudio: () -> Unit = {},
 ) {
     val nav = tiles.firstOrNull { it.id == NAV_ID }
     val music = tiles.firstOrNull { it.id == MUSIC_ID }
@@ -75,12 +76,13 @@ fun HomeScreen(
         .sortedBy { ROW_ORDER.indexOf(it.id).let { i -> if (i < 0) Int.MAX_VALUE else i } }
     val shortcuts = buildList {
         add(Shortcut("Apps", R.drawable.ic_apps, onAllApps))
+        add(Shortcut("Audio", R.drawable.ic_tile_music, onAudio))
         rowTiles.forEach { t -> add(Shortcut(t.label, t.iconRes, { onTileClick(t) }, { onTileLongPress(t) })) }
         add(Shortcut("Settings", R.drawable.ic_tile_settings, onOpenSettings))
     }
 
     CarbonBackground(Modifier.fillMaxSize()) {
-        RedStreaks(Modifier.fillMaxSize())
+        if (LocalAppTheme.current.showAccentLines) RedStreaks(Modifier.fillMaxSize())
         BoxWithConstraints(
             Modifier
                 .fillMaxSize()

@@ -12,6 +12,8 @@ import androidx.lifecycle.viewModelScope
 import com.ananduep.sportlauncher.data.AppEntry
 import com.ananduep.sportlauncher.data.AppRef
 import com.ananduep.sportlauncher.data.AppRepository
+import com.ananduep.sportlauncher.data.AudioSources
+import com.ananduep.sportlauncher.data.NightDim
 import com.ananduep.sportlauncher.data.DefaultTiles
 import com.ananduep.sportlauncher.data.HomeRole
 import com.ananduep.sportlauncher.data.SettingsStore
@@ -22,6 +24,9 @@ import com.ananduep.sportlauncher.data.TileConfig
 import com.ananduep.sportlauncher.data.TileOverride
 import com.ananduep.sportlauncher.data.startSafely
 import com.ananduep.sportlauncher.data.toast
+import com.ananduep.sportlauncher.ui.theme.AppTheme
+import com.ananduep.sportlauncher.ui.theme.SportRedTheme
+import com.ananduep.sportlauncher.ui.theme.themeByKey
 import com.ananduep.sportlauncher.update.UpdateManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -37,7 +42,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 
-enum class Screen { Home, AllApps, Settings, EditShortcuts }
+enum class Screen { Home, AllApps, Settings, EditShortcuts, Audio }
 
 data class AppsState(
     val apps: List<AppEntry> = emptyList(),
@@ -98,6 +103,46 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     /** null until DataStore is read, so the location prompt never flashes up by mistake. */
     val locationPromptDone: StateFlow<Boolean?> =
         store.locationPromptDone.map<Boolean, Boolean?> { it }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** The chosen look (Sport red or Classic black). */
+    val theme: StateFlow<AppTheme> =
+        store.themeKey.map { themeByKey(it) }.stateIn(viewModelScope, SharingStarted.Eagerly, SportRedTheme)
+
+    val nightDim: StateFlow<NightDim> = store.nightDim.stateIn(viewModelScope, SharingStarted.Eagerly, NightDim.OFF)
+
+    val hideSystemBars: StateFlow<Boolean> =
+        store.hideSystemBars.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    fun setTheme(theme: AppTheme) {
+        viewModelScope.launch { store.setThemeKey(theme.key) }
+    }
+
+    fun setNightDim(dim: NightDim) {
+        viewModelScope.launch { store.setNightDim(dim) }
+    }
+
+    fun setHideSystemBars(on: Boolean) {
+        viewModelScope.launch { store.setHideSystemBars(on) }
+    }
+
+    /** Audio sources found on this unit; null while they are being looked up. */
+    private val _audioSources = MutableStateFlow<List<TileConfig>?>(null)
+    val audioSources: StateFlow<List<TileConfig>?> = _audioSources.asStateFlow()
+
+    private fun refreshAudioSources() {
+        viewModelScope.launch {
+            val disc = discovered.value
+            _audioSources.value = withContext(Dispatchers.IO) {
+                AudioSources.all.filter { source ->
+                    try {
+                        repo.resolveTile(source, disc) != null
+                    } catch (_: Throwable) {
+                        false
+                    }
+                }
+            }
+        }
+    }
 
     fun setSpeedUnit(unit: SpeedUnit) {
         viewModelScope.launch { store.setSpeedUnit(unit) }
@@ -210,6 +255,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         }
         _screen.value = screen
         if (screen == Screen.EditShortcuts) refreshTileTargets()
+        if (screen == Screen.Audio) refreshAudioSources()
         if (screen != Screen.EditShortcuts) _editingTile.value = null
     }
 
@@ -238,6 +284,41 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
                 context.startSafely(intent, failMessage = "Could not open ${tile.label}. Pick another app in Edit shortcuts")
             }
         }
+    }
+
+    /** Audio screen: opens a source's app. Never jumps to Edit shortcuts (sources are not tiles). */
+    fun openAudioSource(context: Context, source: TileConfig) {
+        viewModelScope.launch {
+            val disc = discovered.value
+            val intent = withContext(Dispatchers.IO) {
+                try {
+                    repo.resolveTile(source, disc)
+                } catch (_: Throwable) {
+                    null
+                }
+            }
+            context.startSafely(intent, failMessage = "Could not open ${source.label}")
+        }
+    }
+
+    /** All apps long-press: put [app] on a home tile. Parked only, like Edit shortcuts. */
+    fun putAppOnTile(context: Context, tileId: String, app: AppEntry) {
+        if (isMoving()) {
+            context.toast("Available when parked")
+            return
+        }
+        setTileApp(tileId, app)
+        val tile = tiles.value.firstOrNull { it.id == tileId }?.label ?: "the tile"
+        context.toast("${app.label} is now on $tile")
+    }
+
+    /** All apps long-press: Android's App info page for [app]. */
+    fun openAppInfo(context: Context, app: AppEntry) {
+        context.startSafely(
+            Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                .setData(android.net.Uri.parse("package:${app.packageName}")),
+            failMessage = "Could not open App info",
+        )
     }
 
     fun openApp(context: Context, app: AppEntry) {

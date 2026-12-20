@@ -6,14 +6,17 @@ A custom home screen (launcher) for the aftermarket Android head unit in a Toyot
 It installs as a normal app. It does **not** change the firmware, needs no root and no system
 permissions, and the stock home screen stays installed, so you can switch back at any time.
 
-See [PLAN.md](PLAN.md) for the full plan. Phases 1 to 4 are built; phase 5 (All apps tabs) and
-phase 6 (Fortuner classic theme, Audio sources screen) are still to come.
+See [PLAN.md](PLAN.md) for the full plan. All six phases are built.
 
-## What it does (0.4.1)
+## What it does (0.5.0)
 
-- **Home screen** (Sport red theme): carbon background, italic "SPORT" wordmark, Bluetooth and Wi-Fi
-  status, clock and date. Three big cards (GPS speed gauge, Navigation, Music) and a row of shortcuts
-  (Apps, CarPlay, Radio, Phone, Sound, Settings).
+- **Two themes** (phase 6): **Sport red** (carbon background, red accents, italic "SPORT") and
+  **Classic black** (plain black, white and silver, no glow, inspired by the new Fortuner's factory
+  screen). Switch in Settings > Look. No Toyota names or logos are used.
+- **Home screen**: Bluetooth and Wi-Fi status, clock and date. Three big cards (GPS speed gauge,
+  Navigation, Music) and a row of shortcuts (Apps, Audio, CarPlay, Radio, Phone, Sound, Settings).
+- **Audio sources** (phase 6): one screen with big buttons for FM Radio, USB Music, Bluetooth Audio,
+  AUX, Spotify and YouTube Music, showing only the ones found on the unit. Each opens that app.
 - **GPS speed gauge** (phase 3): live speed from the unit's GPS, lightly smoothed, in km/h or mph.
   Shows "--" with no fix, "Tap to allow location" without permission, and "No GPS on this unit" if the
   unit has no GPS receiver. GPS runs only while the home screen is visible. GPS speed is approximate:
@@ -24,9 +27,12 @@ phase 6 (Fortuner classic theme, Audio sources screen) are still to come.
 - **Tiles and shortcuts** (phase 2): stock apps are found by their label ("Radio", "BT Phone", "DSP",
   "CarPlay" and so on). Long-press any card or shortcut to pick another app, icon or name
   (**Edit shortcuts**).
-- **All apps**: every installed app in a grid. **Debug: list apps** shows each app's package name.
+- **All apps** (phase 5): **Car**, **Media** and **All** tabs. Long-press an app to put it on a home
+  tile (parked only) or open its App info page. **Debug: list apps** shows each app's package name.
 - **Settings**: long-press the clock or tap the Settings shortcut. Home app buttons (set as Home, back
-  to the stock launcher), Location and Notification access status, speed unit, gauge maximum, updates.
+  to the stock launcher), Look (theme, night dimming, hide system bars), Location and Notification
+  access status, speed unit, gauge maximum, updates.
+- **Night dimming**: Off, Low or High darkens the launcher's own screens. Other apps keep their brightness.
 - **Parked only**: Settings and Edit shortcuts open only when the gauge shows 5 km/h or less (or there
   is no GPS fix). While moving you get "Available when parked".
 - **BACK** on the home screen does nothing, like a normal home screen. **HOME** closes any open screen.
