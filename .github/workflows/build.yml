@@ -49,7 +49,9 @@ jobs:
           "$BT/apksigner" sign --ks "$KS" --ks-pass pass:android \
             --ks-key-alias androiddebugkey --key-pass pass:android \
             --v1-signing-enabled true --v2-signing-enabled true --min-sdk-version 26 "$APK"
-          "$BT/apksigner" verify -v --min-sdk-version 26 "$APK" | tee verify.txt
+          # apksigner only checks v1 for Android 6 and older, so verify as if for API 23 to prove v1 is there.
+          "$BT/apksigner" verify -v --min-sdk-version 23 "$APK" | tee verify.txt
+          unzip -l "$APK" | grep -E "META-INF/[^/]+\.(SF|RSA|EC|DSA)$" || { echo "::error::APK has no v1 signature files"; exit 1; }
           grep -q "Verified using v1 scheme (JAR signing): true" verify.txt || { echo "::error::APK has no v1 signature"; exit 1; }
           grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" verify.txt || { echo "::error::APK has no v2 signature"; exit 1; }
           MIN=$("$BT/aapt2" dump badging "$APK" | sed -n "s/^minSdkVersion:'\([0-9]*\)'.*/\1/p")
