@@ -281,8 +281,8 @@ private fun LauncherApp(
                 gaugeHint = when {
                     overSpeed -> "Over ${unit.fromKmh(speedWarn)} ${unit.label.lowercase()}"
                     speedState.status == GpsStatus.NoPermission -> "Tap to allow location"
-                    speedState.status == GpsStatus.NoGps -> "No GPS on this unit"
-                    speedState.locationOff -> "Location is off. Tap to turn on"
+                    speedState.status == GpsStatus.NoGps -> "No GPS"
+                    speedState.locationOff -> "Location off, tap"
                     else -> null
                 },
                 onGaugeClick = when {

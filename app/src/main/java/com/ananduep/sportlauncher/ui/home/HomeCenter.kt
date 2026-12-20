@@ -130,7 +130,7 @@ fun HomeCenter(
                     .background(Brush.horizontalGradient(listOf(Color.Transparent, theme.accent, Color.Transparent))),
             )
             Spacer(Modifier.height(if (compact) 8.dp else 18.dp))
-            WeatherRow(weather, onWeatherClick, iconSize = if (compact) 44.dp else (mh * 0.2f).coerceIn(56.dp, 96.dp), compact = compact)
+            WeatherRow(weather, onWeatherClick, iconSize = if (compact) 48.dp else (mh * 0.24f).coerceIn(64.dp, 120.dp), compact = compact)
         }
     }
 }
@@ -168,7 +168,7 @@ private fun WeatherRow(weather: WeatherState, onClick: () -> Unit, iconSize: Dp,
                 )
             }
         } else {
-            WeatherIcon(WeatherKind.PartlyCloudy, true, Modifier.size(iconSize * 0.7f), dim = true)
+            WeatherIcon(WeatherKind.PartlyCloudy, true, Modifier.size(iconSize * 0.8f), dim = true)
             Spacer(Modifier.width(12.dp))
             Text(
                 when {
