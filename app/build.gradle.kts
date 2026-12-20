@@ -19,19 +19,36 @@ android {
 
     defaultConfig {
         applicationId = "com.ananduep.sportlauncher"
-        minSdk = 30
+        // Android 8.0. The unit's Settings says Android 11, but many head units show a newer number
+        // than the Android they really run, and an APK whose minSdk is above the real version is
+        // refused with "There was a problem parsing the package" (0.5.0 had minSdk 30).
+        minSdk = 26
         targetSdk = 34
-        versionCode = 8
-        versionName = "0.5.0"
+        versionCode = 9
+        versionName = "0.6.0"
+
+        // Head units are ARM. Leaving out x86 makes the APK smaller and avoids shipping code the
+        // unit can never run.
+        ndk {
+            abiFilters += listOf("armeabi-v7a", "arm64-v8a")
+        }
     }
 
     signingConfigs {
+        // Sign with BOTH the old v1 (JAR) scheme and v2. AGP drops v1 by itself when minSdk is 24 or
+        // more, and some head-unit installers and file managers only accept APKs that carry v1.
+        getByName("debug") {
+            enableV1Signing = true
+            enableV2Signing = true
+        }
         if (signingProps != null) {
             create("release") {
                 storeFile = file(signingProps.getProperty("storeFile"))
                 storePassword = signingProps.getProperty("storePassword")
                 keyAlias = signingProps.getProperty("keyAlias")
                 keyPassword = signingProps.getProperty("keyPassword")
+                enableV1Signing = true
+                enableV2Signing = true
             }
         }
     }
@@ -58,6 +75,11 @@ android {
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        }
+        // Store native libraries compressed and let Android extract them at install time (the
+        // classic way every installer understands), instead of loading them straight from the APK.
+        jniLibs {
+            useLegacyPackaging = true
         }
     }
 }

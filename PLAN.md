@@ -192,7 +192,7 @@ the needle doesn't jump. Show "--" with no fix. First fix can take a minute; nee
 |---|---|
 | Kotlin | Standard for Android |
 | Jetpack Compose (Material 3, custom styled) | Custom cards, gauge and animations are easy |
-| minSdk 30, targetSdk 34 | Unit runs Android 11 (API 30) |
+| minSdk 26, targetSdk 34 | Unit says Android 11, but head units often run an older Android than they show; 0.5.0 with minSdk 30 failed to install ("problem parsing the package") |
 | Landscape only | Landscape screen |
 | Single module, MVVM (ViewModel + StateFlow) | Simple to learn, clean to grow |
 | DataStore (Preferences) | Tile choices and settings |
@@ -363,7 +363,7 @@ An installable launcher APK that looks like the reference design and can be set 
 
 TECH
 - Kotlin, Jetpack Compose (Material 3, custom styled), single module.
-- minSdk 30, targetSdk 34, landscape only (screenOrientation="sensorLandscape").
+- minSdk 26, targetSdk 34, landscape only (screenOrientation="sensorLandscape"). APK signed v1 + v2, ARM-only native code.
 - MVVM: ViewModel + StateFlow. No internet permission. No analytics. No third-party libraries beyond AndroidX/Compose.
 - Package name: com.ananduep.sportlauncher (change if needed).
 

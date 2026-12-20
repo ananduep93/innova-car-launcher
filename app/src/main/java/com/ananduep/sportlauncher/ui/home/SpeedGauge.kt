@@ -55,7 +55,8 @@ private const val SEGMENTS = 26
  * [unitLabel]; null shows "--" (no fix, or the last fix is older than 5 s). The lit segments animate
  * for 300 ms when the value changes (at most once a second); nothing animates while it is steady.
  * [status] colours the GPS pin (green fix, grey searching, red permission off); [hint] replaces the
- * status text, and [onClick] (when not null) makes the whole gauge tappable.
+ * status text, and [onClick] (when not null) makes the whole gauge tappable. [warning] (above the
+ * speed warning set in Settings) turns the number, the lit segments and the status line amber.
  */
 @Composable
 fun SpeedGauge(
@@ -67,6 +68,7 @@ fun SpeedGauge(
     hint: String? = null,
     onClick: (() -> Unit)? = null,
     compact: Boolean = false,
+    warning: Boolean = false,
 ) {
     val theme = LocalAppTheme.current
     val target = ((speed ?: 0).coerceIn(0, maxKmh)).toFloat() / maxKmh
@@ -114,7 +116,7 @@ fun SpeedGauge(
                     val lit = fraction * SEGMENTS
                     for (i in 0 until SEGMENTS) {
                         val t = i / (SEGMENTS - 1f)
-                        val on = lerp(lowColor, theme.accent, t)
+                        val on = if (warning) WarnAmber else lerp(lowColor, theme.accent, t)
                         val amount = (lit - i).coerceIn(0f, 1f)
                         drawArc(
                             color = if (amount <= 0f) theme.gaugeTrack else lerp(theme.gaugeTrack, on, amount),
@@ -141,7 +143,7 @@ fun SpeedGauge(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         text = speed?.toString() ?: "--",
-                        color = theme.textPrimary,
+                        color = if (warning) WarnAmber else theme.textPrimary,
                         fontSize = (diameter.value * 0.3f).sp,
                         fontWeight = FontWeight.Black,
                         fontStyle = FontStyle.Italic,
@@ -157,12 +159,18 @@ fun SpeedGauge(
                 }
             }
         }
-        GpsStatusLine(status = status, hint = hint, iconSize = if (compact) 20.dp else 26.dp, compact = compact)
+        GpsStatusLine(
+            status = status,
+            hint = hint,
+            iconSize = if (compact) 20.dp else 26.dp,
+            compact = compact,
+            warning = warning,
+        )
     }
 }
 
 @Composable
-private fun GpsStatusLine(status: GpsStatus, hint: String?, iconSize: Dp, compact: Boolean) {
+private fun GpsStatusLine(status: GpsStatus, hint: String?, iconSize: Dp, compact: Boolean, warning: Boolean) {
     val theme = LocalAppTheme.current
     val pin = when (status) {
         GpsStatus.Fix -> GpsGreen
@@ -209,9 +217,9 @@ private fun GpsStatusLine(status: GpsStatus, hint: String?, iconSize: Dp, compac
         Spacer(Modifier.width(6.dp))
         Text(
             text,
-            color = theme.textPrimary,
+            color = if (warning) WarnAmber else theme.textPrimary,
             fontSize = if (compact) 14.sp else 17.sp,
-            fontWeight = FontWeight.Medium,
+            fontWeight = if (warning) FontWeight.Bold else FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -220,3 +228,6 @@ private fun GpsStatusLine(status: GpsStatus, hint: String?, iconSize: Dp, compac
 
 private val GpsGreen = Color(0xFF2ECC71)
 private val GpsGrey = Color(0xFF7A7F87)
+
+/** Speed warning colour: amber, so it reads as a caution on both the red and the black theme. */
+private val WarnAmber = Color(0xFFFFB020)

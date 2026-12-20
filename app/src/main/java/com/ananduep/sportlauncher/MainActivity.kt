@@ -18,6 +18,9 @@ import androidx.compose.foundation.background
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import com.ananduep.sportlauncher.data.NightDim
+import kotlinx.coroutines.delay
 import androidx.compose.ui.graphics.Color
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -239,6 +242,16 @@ private fun LauncherApp(
     val theme by vm.theme.collectAsStateWithLifecycle()
     val nightDim by vm.nightDim.collectAsStateWithLifecycle()
     val hideBars by vm.hideSystemBars.collectAsStateWithLifecycle()
+    val speedWarn by vm.speedWarnKmh.collectAsStateWithLifecycle()
+    val overSpeed = speedWarn > 0 && (speedState.kmh ?: 0) > speedWarn
+
+    // The hour of the day, for "Night only" dimming. Updated once a minute while it is in use.
+    val hour by produceState(currentHour(), nightDim) {
+        while (nightDim == NightDim.AUTO) {
+            value = currentHour()
+            delay(60_000L - System.currentTimeMillis() % 60_000L)
+        }
+    }
 
     // BACK on the home screen does nothing; on other screens it returns home (from a tile being
     // edited, back to the list of tiles first).
@@ -259,6 +272,7 @@ private fun LauncherApp(
                 speedUnitLabel = unit.label,
                 gpsStatus = speedState.status,
                 gaugeHint = when {
+                    overSpeed -> "Over ${unit.fromKmh(speedWarn)} ${unit.label.lowercase()}"
                     speedState.status == GpsStatus.NoPermission -> "Tap to allow location"
                     speedState.status == GpsStatus.NoGps -> "No GPS on this unit"
                     speedState.locationOff -> "Location is off. Tap to turn on"
@@ -280,6 +294,7 @@ private fun LauncherApp(
                 onOpenSettings = { vm.show(Screen.Settings) },
                 updateAvailable = updateState is UpdateState.Available || updateState is UpdateState.NeedsPermission,
                 onAudio = { vm.show(Screen.Audio) },
+                speedWarning = overSpeed,
             )
 
             Screen.Audio -> {
@@ -337,6 +352,8 @@ private fun LauncherApp(
                     onSpeedUnit = vm::setSpeedUnit,
                     gaugeMax = gaugeMax,
                     onGaugeMax = vm::setGaugeMax,
+                    speedWarnKmh = speedWarn,
+                    onSpeedWarnKmh = vm::setSpeedWarnKmh,
                     selectedTheme = theme,
                     onTheme = vm::setTheme,
                     nightDim = nightDim,
@@ -385,8 +402,11 @@ private fun LauncherApp(
 
         // Night dimming (PLAN.md 4.6): a plain black layer over the launcher's own screens. It draws only,
         // so taps go through to the screen underneath.
-        if (nightDim.alpha > 0f) {
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = nightDim.alpha)))
+        val dimAlpha = nightDim.alphaAt(hour)
+        if (dimAlpha > 0f) {
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = dimAlpha)))
         }
     }
 }
+
+private fun currentHour(): Int = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)

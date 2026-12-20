@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ananduep.sportlauncher.BuildConfig
 import com.ananduep.sportlauncher.data.GAUGE_MAX_CHOICES
+import com.ananduep.sportlauncher.data.SPEED_WARN_CHOICES
 import com.ananduep.sportlauncher.data.HomeRole
 import com.ananduep.sportlauncher.data.SpeedUnit
 import com.ananduep.sportlauncher.ui.common.SubScreen
@@ -57,6 +58,8 @@ fun SettingsScreen(
     onSpeedUnit: (SpeedUnit) -> Unit,
     gaugeMax: Int,
     onGaugeMax: (Int) -> Unit,
+    speedWarnKmh: Int,
+    onSpeedWarnKmh: (Int) -> Unit,
     selectedTheme: AppTheme,
     onTheme: (AppTheme) -> Unit,
     nightDim: NightDim,
@@ -98,7 +101,8 @@ fun SettingsScreen(
                     selected = selectedTheme,
                     onSelect = onTheme,
                 )
-                Note("Night dimming darkens the launcher's own screens. Other apps keep their brightness.")
+                Note("Night dimming darkens the launcher's own screens. Other apps keep their brightness. " +
+                    "\"Night only\" dims from 7 PM to 6 AM by the unit's clock.")
                 ChoiceRow(
                     options = NightDim.entries.map { it to it.label },
                     selected = nightDim,
@@ -125,6 +129,14 @@ fun SettingsScreen(
                     options = GAUGE_MAX_CHOICES.map { it to it.toString() },
                     selected = gaugeMax,
                     onSelect = onGaugeMax,
+                )
+                Note("Speed warning (${if (speedUnit == SpeedUnit.KMH) "km/h" else "mph"}): the gauge turns amber above this GPS speed. No sound.")
+                ChoiceRow(
+                    options = SPEED_WARN_CHOICES.map { kmh ->
+                        kmh to if (kmh == 0) "Off" else "${speedUnit.fromKmh(kmh)}"
+                    },
+                    selected = speedWarnKmh,
+                    onSelect = onSpeedWarnKmh,
                 )
 
                 SectionTitle("Now playing")
@@ -214,7 +226,8 @@ private fun UpdatesSection(updates: UpdateManager, modifier: Modifier = Modifier
             "Installed: ${updates.currentVersion}. The launcher checks the app's GitHub releases when it opens " +
                 "(at most every 3 hours) and shows a red dot by the clock when a new version is out. Nothing is " +
                 "downloaded or installed until you tap the button below, and never while the car is moving. " +
-                "Allow \"Install unknown apps\" once. Android 11 shows one Update button to tap.",
+                "Allow \"Install unknown apps\" once. Android shows one Update button to tap. The download is " +
+                "checked against the release's checksum before it is installed.",
             color = theme.textSecondary,
             fontSize = 16.sp,
         )

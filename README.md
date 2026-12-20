@@ -8,7 +8,7 @@ permissions, and the stock home screen stays installed, so you can switch back a
 
 See [PLAN.md](PLAN.md) for the full plan. All six phases are built.
 
-## What it does (0.5.0)
+## What it does (0.6.0)
 
 - **Two themes** (phase 6): **Sport red** (carbon background, red accents, italic "SPORT") and
   **Classic black** (plain black, white and silver, no glow, inspired by the new Fortuner's factory
@@ -32,7 +32,12 @@ See [PLAN.md](PLAN.md) for the full plan. All six phases are built.
 - **Settings**: long-press the clock or tap the Settings shortcut. Home app buttons (set as Home, back
   to the stock launcher), Look (theme, night dimming, hide system bars), Location and Notification
   access status, speed unit, gauge maximum, updates.
-- **Night dimming**: Off, Low or High darkens the launcher's own screens. Other apps keep their brightness.
+- **Night dimming**: Off, Low, High or **Night only** (Low from 7 PM to 6 AM by the unit's clock)
+  darkens the launcher's own screens. Other apps keep their brightness.
+- **Speed warning** (0.6.0): Off, 80, 100 or 120 km/h in Settings > Speed gauge. Above it the gauge
+  number and segments turn amber and the line under it says "Over 80 km/h". Visual only, no sound.
+- **Checked updates** (0.6.0): the in-app updater compares the download with the release's `.sha256`
+  file and refuses a damaged or cut-short download.
 - **Parked only**: Settings and Edit shortcuts open only when the gauge shows 5 km/h or less (or there
   is no GPS fix). While moving you get "Available when parked".
 - **BACK** on the home screen does nothing, like a normal home screen. **HOME** closes any open screen.
@@ -99,6 +104,14 @@ repository secrets from the release key kept outside this repo:
    File Manager, then go back and tap **Install**.
 4. When the install finishes, tap **Done** (not Open).
 
+**"There was a problem parsing the package"** (0.5.0 and older on this unit): those APKs asked for
+Android 11 (API 30) exactly and carried only the v2 signature. Many head units show "Android 11" in
+Settings but run an older Android underneath, and some installers and file managers only accept APKs
+that also carry the old v1 signature. From 0.6.0 the APK runs on Android 8.0 (API 26) and newer, is
+signed with both v1 and v2, and has ARM code only. Every build checks this, and fails if it is not so.
+If a release APK still shows the message, check the file size against the Releases page (a copy cut
+short on the USB stick gives the same message).
+
 To update later, install the new APK the same way. It replaces the old version and keeps your choices.
 
 ## Set it as the home screen
@@ -132,7 +145,11 @@ uninstall the old one first (your stock launcher is not affected).
   `sportLauncherSigning` (for example in `~/.gradle/gradle.properties`) or the `SPORT_LAUNCHER_SIGNING`
   environment variable. Without it, `assembleRelease` produces an unsigned APK.
 
-- Kotlin, Jetpack Compose (Material 3), single module, minSdk 30, targetSdk 34, landscape only.
+- Kotlin, Jetpack Compose (Material 3), single module, minSdk 26 (Android 8.0), targetSdk 34,
+  landscape only. APKs are signed with v1 + v2, native libraries are ARM only (armeabi-v7a,
+  arm64-v8a) and stored compressed, so every head-unit installer can read them. The Gradle plugin
+  leaves out v1 at this minSdk, so the GitHub workflows sign the APK again with `apksigner`
+  (same key). An APK built on a PC has v2 only; use the Releases APK for the car.
 - All colours are in `ui/theme/AppTheme.kt`. A second theme only needs a new `AppTheme` value.
 - The layout sizes itself from the space Android gives it after the side rail and bottom bar
   (WindowInsets), so it works at 1280 × 720 and in smaller areas such as 1180 × 660.

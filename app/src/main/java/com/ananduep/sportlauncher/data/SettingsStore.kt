@@ -61,6 +61,11 @@ class SettingsStore(context: Context) {
     /** Ask Android to hide the status and navigation bars on the launcher's screens (off by default). */
     val hideSystemBars: Flow<Boolean> = prefs.map { it[HIDE_SYSTEM_BARS] ?: false }
 
+    /** Speed warning in km/h (0 = off): the gauge turns amber above it. */
+    val speedWarnKmh: Flow<Int> = prefs.map { p -> p[SPEED_WARN]?.takeIf { it in SPEED_WARN_CHOICES } ?: 0 }
+
+    suspend fun setSpeedWarnKmh(kmh: Int) = store.edit { if (kmh in SPEED_WARN_CHOICES) it[SPEED_WARN] = kmh }
+
     suspend fun setThemeKey(key: String) = store.edit { it[THEME] = key }
 
     suspend fun setNightDim(dim: NightDim) = store.edit { it[NIGHT_DIM] = dim.key }
@@ -100,6 +105,7 @@ class SettingsStore(context: Context) {
         val THEME = stringPreferencesKey("theme")
         val NIGHT_DIM = stringPreferencesKey("night_dim")
         val HIDE_SYSTEM_BARS = booleanPreferencesKey("hide_system_bars")
+        val SPEED_WARN = intPreferencesKey("speed_warn_kmh")
         fun tileKey(id: String) = stringPreferencesKey("tile_$id")
 
         fun toJson(o: TileOverride): String = JSONObject().apply {
@@ -136,13 +142,29 @@ class SettingsStore(context: Context) {
 
 val GAUGE_MAX_CHOICES = listOf(120, 180, 240)
 
-/** How much the launcher darkens its own screens at night. [alpha] is the black overlay's opacity. */
+/** Speed warning choices in km/h; 0 = off. */
+val SPEED_WARN_CHOICES = listOf(0, 80, 100, 120)
+
+/**
+ * How much the launcher darkens its own screens at night. [alpha] is the black overlay's opacity.
+ * [AUTO] dims like [LOW], but only from 7 PM to 6 AM by the unit's clock.
+ */
 enum class NightDim(val key: String, val label: String, val alpha: Float) {
     OFF("off", "Off", 0f),
     LOW("low", "Low", 0.25f),
-    HIGH("high", "High", 0.45f);
+    HIGH("high", "High", 0.45f),
+    AUTO("auto", "Night only", 0.25f);
+
+    /** The overlay's opacity at [hour] (0..23, the unit's local time). */
+    fun alphaAt(hour: Int): Float = when (this) {
+        AUTO -> if (hour >= NIGHT_STARTS || hour < NIGHT_ENDS) alpha else 0f
+        else -> alpha
+    }
 
     companion object {
+        const val NIGHT_STARTS = 19
+        const val NIGHT_ENDS = 6
+
         fun fromKey(key: String?): NightDim = entries.firstOrNull { it.key == key } ?: OFF
     }
 }

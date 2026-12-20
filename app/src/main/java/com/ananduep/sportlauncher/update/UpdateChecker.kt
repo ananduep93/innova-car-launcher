@@ -8,6 +8,7 @@ import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
 import kotlin.coroutines.coroutineContext
 
 /** The newest published GitHub release that has an APK attached. */
@@ -18,6 +19,8 @@ data class ReleaseInfo(
     val apkName: String,
     val apkUrl: String,
     val apkSize: Long,
+    /** Link to the "<apk>.sha256" file the release workflow publishes next to the APK, if there is one. */
+    val sha256Url: String? = null,
 )
 
 /**
@@ -45,10 +48,12 @@ object UpdateChecker {
             }
             val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
             val assets = json.optJSONArray("assets") ?: return@withContext null
-            for (i in 0 until assets.length()) {
-                val a = assets.getJSONObject(i)
+            val uploaded = (0 until assets.length()).map { assets.getJSONObject(it) }
+                .filter { it.optString("state") == "uploaded" }
+            for (a in uploaded) {
                 val name = a.optString("name")
-                if (name.endsWith(".apk", ignoreCase = true) && a.optString("state") == "uploaded") {
+                if (name.endsWith(".apk", ignoreCase = true)) {
+                    val sha = uploaded.firstOrNull { it.optString("name").equals("$name.sha256", ignoreCase = true) }
                     return@withContext ReleaseInfo(
                         tag = json.optString("tag_name"),
                         title = json.optString("name").ifBlank { json.optString("tag_name") },
@@ -56,6 +61,7 @@ object UpdateChecker {
                         apkName = name,
                         apkUrl = a.optString("browser_download_url"),
                         apkSize = a.optLong("size"),
+                        sha256Url = sha?.optString("browser_download_url")?.ifBlank { null },
                     )
                 }
             }
@@ -65,13 +71,13 @@ object UpdateChecker {
         }
     }
 
-    /** Downloads [release]'s APK to [dest], reporting progress 0..1. Follows GitHub's redirect to its file host. */
-    suspend fun download(release: ReleaseInfo, dest: File, onProgress: (Float) -> Unit) = withContext(Dispatchers.IO) {
-        var url = URL(release.apkUrl)
-        var conn: HttpURLConnection
+    /** Opens [link] over HTTPS, following GitHub's redirects to its file host (HTTPS only). */
+    private fun openFollowingRedirects(link: String): HttpURLConnection {
+        var url = URL(link)
+        if (url.protocol != "https") throw IOException("Refusing non-HTTPS download")
         var redirects = 0
         while (true) {
-            conn = (url.openConnection() as HttpURLConnection).apply {
+            val conn = (url.openConnection() as HttpURLConnection).apply {
                 connectTimeout = 15_000
                 readTimeout = 30_000
                 instanceFollowRedirects = false
@@ -91,8 +97,46 @@ object UpdateChecker {
                 conn.disconnect()
                 throw IOException("Download failed ($code)")
             }
-            break
+            return conn
         }
+    }
+
+    /** The SHA-256 the release lists for its APK (64 lower-case hex characters). */
+    private fun fetchExpectedSha256(link: String): String {
+        val conn = openFollowingRedirects(link)
+        try {
+            val text = conn.inputStream.bufferedReader().use { r ->
+                val buf = CharArray(512)
+                val n = r.read(buf)
+                if (n <= 0) "" else String(buf, 0, n)
+            }
+            return Regex("[0-9a-fA-F]{64}").find(text)?.value?.lowercase()
+                ?: throw IOException("The release's checksum file is not readable")
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private fun sha256Of(file: File): String {
+        val md = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buf = ByteArray(64 * 1024)
+            while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                md.update(buf, 0, n)
+            }
+        }
+        return md.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    /**
+     * Downloads [release]'s APK to [dest], reporting progress 0..1. Follows GitHub's redirect to its file
+     * host. When the release has a ".sha256" file, the download must match it, so a download that was
+     * cut short or damaged on a weak car connection is never handed to the installer.
+     */
+    suspend fun download(release: ReleaseInfo, dest: File, onProgress: (Float) -> Unit) = withContext(Dispatchers.IO) {
+        val conn = openFollowingRedirects(release.apkUrl)
         val total = conn.contentLengthLong.takeIf { it > 0 } ?: release.apkSize
         val tmp = File(dest.parentFile, dest.name + ".part")
         try {
@@ -119,6 +163,10 @@ object UpdateChecker {
             }
             if (release.apkSize > 0 && tmp.length() != release.apkSize) {
                 throw IOException("Download incomplete")
+            }
+            release.sha256Url?.let { link ->
+                coroutineContext.ensureActive()
+                if (sha256Of(tmp) != fetchExpectedSha256(link)) throw IOException("Download damaged (checksum mismatch)")
             }
             if (dest.exists()) dest.delete()
             if (!tmp.renameTo(dest)) throw IOException("Could not save the update")
