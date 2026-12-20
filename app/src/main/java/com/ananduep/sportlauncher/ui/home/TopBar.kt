@@ -77,6 +77,7 @@ fun TopBar(
     onClockLongPress: (() -> Unit)? = null,
     centerLabel: String? = "Home",
     updateBadge: Boolean = false,
+    onStockHome: (() -> Unit)? = null,
 ) {
     val theme = LocalAppTheme.current
     val status = rememberConnectivity()
@@ -100,6 +101,10 @@ fun TopBar(
             )
             if (theme.showAccentLines) {
                 SlashMarks(Modifier.padding(start = 10.dp).height(height * 0.42f).width(height * 0.55f))
+            }
+            if (onStockHome != null) {
+                Spacer(Modifier.width(18.dp))
+                StockHomeButton(height = height, onClick = onStockHome)
             }
         }
         if (centerLabel != null) {
@@ -166,6 +171,32 @@ fun TopBar(
                 Spacer(Modifier.width(14.dp))
             }
             Clock(height = height, onLongPress = onClockLongPress, updateBadge = updateBadge)
+        }
+    }
+}
+
+/** Small "Car home" pill: opens the car's original home screen (see HomeRole.openStockHome). */
+@Composable
+private fun StockHomeButton(height: Dp, onClick: () -> Unit) {
+    val theme = LocalAppTheme.current
+    PressableSurface(
+        shape = RoundedCornerShape(50),
+        onClick = onClick,
+        label = "Open the car's original home screen",
+        modifier = Modifier.height((height.value * 0.72f).coerceAtLeast(48f).dp),
+    ) {
+        Row(
+            Modifier.padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                painterResource(R.drawable.ic_tile_home),
+                contentDescription = null,
+                tint = theme.textSecondary,
+                modifier = Modifier.size(20.dp),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text("Car home", color = theme.textSecondary, fontSize = 16.sp, fontWeight = FontWeight.Medium)
         }
     }
 }

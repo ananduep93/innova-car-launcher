@@ -295,6 +295,7 @@ private fun LauncherApp(
                 updateAvailable = updateState is UpdateState.Available || updateState is UpdateState.NeedsPermission,
                 onAudio = { vm.show(Screen.Audio) },
                 speedWarning = overSpeed,
+                onStockHome = { HomeRole.openStockHome(context) },
             )
 
             Screen.Audio -> {
