@@ -40,7 +40,7 @@ class ScreensUiTest {
         compose.waitForIdle()
         Thread.sleep(800)
         val bitmap: Bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot() ?: return
-        val dir = File(compose.activity.getExternalFilesDir(null), "shots").apply { mkdirs() }
+        val dir = File(compose.activity.filesDir, "shots").apply { mkdirs() }
         FileOutputStream(File(dir, "$name.png")).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 

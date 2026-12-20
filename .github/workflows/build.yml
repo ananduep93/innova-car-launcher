@@ -161,7 +161,8 @@ jobs:
             adb logcat -c
             ./gradlew connectedDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true --no-daemon --stacktrace || touch ui-tests-failed
             mkdir -p emulator-shots
-            adb pull /sdcard/Android/data/com.ananduep.sportlauncher/files/shots emulator-shots || true
+            adb exec-out run-as com.ananduep.sportlauncher tar cf - files/shots > emulator-shots/shots.tar || true
+            tar xf emulator-shots/shots.tar -C emulator-shots || true
             adb logcat -d > logcat.txt || true
 
       - name: Print crashes and screenshots into the log
