@@ -88,6 +88,12 @@ jobs:
           BT="$ANDROID_HOME/build-tools/36.0.0"
           test -f "$APK" || { echo "::error::No signed APK was produced"; exit 1; }
           "$BT/apksigner" verify --print-certs "$APK" | grep "SHA-256"
+          # Car head units: the APK must carry v1 and v2 signatures and run on Android 8.0 (API 26).
+          "$BT/apksigner" verify -v --min-sdk-version 26 "$APK" | tee verify.txt
+          grep -q "Verified using v1 scheme (JAR signing): true" verify.txt || { echo "::error::APK has no v1 signature"; exit 1; }
+          grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" verify.txt || { echo "::error::APK has no v2 signature"; exit 1; }
+          MIN=$("$BT/aapt2" dump badging "$APK" | sed -n "s/^minSdkVersion:'\([0-9]*\)'.*/\1/p")
+          [ -n "$MIN" ] && [ "$MIN" -le 26 ] || { echo "::error::minSdkVersion $MIN is above 26"; exit 1; }
           VERSION=$("$BT/aapt2" dump badging "$APK" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p")
           echo "APK versionName: $VERSION, tag: $TAG"
           # The in-app updater compares the tag with versionName, so they must agree.

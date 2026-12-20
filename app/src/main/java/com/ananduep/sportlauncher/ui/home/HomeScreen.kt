@@ -69,6 +69,7 @@ fun HomeScreen(
     onOpenSettings: () -> Unit,
     updateAvailable: Boolean = false,
     onAudio: () -> Unit = {},
+    speedWarning: Boolean = false,
 ) {
     val nav = tiles.firstOrNull { it.id == NAV_ID }
     val music = tiles.firstOrNull { it.id == MUSIC_ID }
@@ -120,6 +121,7 @@ fun HomeScreen(
                             hint = gaugeHint,
                             onClick = onGaugeClick,
                             compact = compact,
+                            warning = speedWarning,
                             modifier = Modifier
                                 .fillMaxSize()
                                 .padding(if (compact) 8.dp else 18.dp),

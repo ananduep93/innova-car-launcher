@@ -113,6 +113,13 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     val hideSystemBars: StateFlow<Boolean> =
         store.hideSystemBars.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
+    /** Speed warning in km/h (0 = off). */
+    val speedWarnKmh: StateFlow<Int> = store.speedWarnKmh.stateIn(viewModelScope, SharingStarted.Eagerly, 0)
+
+    fun setSpeedWarnKmh(kmh: Int) {
+        viewModelScope.launch { store.setSpeedWarnKmh(kmh) }
+    }
+
     fun setTheme(theme: AppTheme) {
         viewModelScope.launch { store.setThemeKey(theme.key) }
     }

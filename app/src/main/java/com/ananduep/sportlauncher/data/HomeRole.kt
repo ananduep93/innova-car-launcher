@@ -4,15 +4,29 @@ import android.app.role.RoleManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
 import android.provider.Settings
 import android.util.Log
 
 /** Is Sport Launcher the default Home app, and how to ask Android to make it so. */
 object HomeRole {
 
+    /**
+     * Android's RoleManager exists only on Android 10 and newer. Many head units say "Android 11" in
+     * Settings but run an older Android underneath, so never touch it without this check.
+     */
+    private fun roleManager(context: Context): RoleManager? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            try {
+                context.getSystemService(RoleManager::class.java)
+            } catch (_: Throwable) {
+                null
+            }
+        } else null
+
     /** True if this app is the current Home app. */
     fun isDefaultHome(context: Context): Boolean {
-        val rm = context.getSystemService(RoleManager::class.java)
+        val rm = roleManager(context)
         if (rm != null && rm.isRoleAvailable(RoleManager.ROLE_HOME)) {
             return try {
                 rm.isRoleHeld(RoleManager.ROLE_HOME)
@@ -38,7 +52,7 @@ object HomeRole {
      * device does not offer the Home role (then use [homeSettingsIntents]).
      */
     fun requestRoleIntent(context: Context): Intent? {
-        val rm = context.getSystemService(RoleManager::class.java) ?: return null
+        val rm = roleManager(context) ?: return null
         return try {
             if (rm.isRoleAvailable(RoleManager.ROLE_HOME) && !rm.isRoleHeld(RoleManager.ROLE_HOME)) {
                 rm.createRequestRoleIntent(RoleManager.ROLE_HOME)
@@ -81,7 +95,7 @@ object HomeRole {
         } catch (_: Throwable) {
             false
         }
-        val rm = context.getSystemService(RoleManager::class.java)
+        val rm = roleManager(context)
         val roleAvailable = runCatching { rm?.isRoleAvailable(RoleManager.ROLE_HOME) == true }.getOrDefault(false)
         val current = resolvedHomePackage(context) ?: "none (chooser)"
         return "Home check: qualifies=${if (qualifies) "yes" else "NO"}, " +

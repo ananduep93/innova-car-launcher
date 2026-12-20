@@ -33,6 +33,24 @@ jobs:
           chmod +x ./gradlew
           ./gradlew assembleDebug --no-daemon --stacktrace
 
+      - name: Check the APK installs on head units
+        # Fails the build if the APK would hit "There was a problem parsing the package" on a car unit:
+        # it must carry both v1 and v2 signatures, ask for Android 8.0 (API 26) or lower, and have
+        # ARM native code only, stored compressed.
+        run: |
+          APK=$(ls app/build/outputs/apk/debug/*.apk | head -n 1)
+          BT="$ANDROID_HOME/build-tools/36.0.0"
+          "$BT/apksigner" verify -v --min-sdk-version 26 "$APK" | tee verify.txt
+          grep -q "Verified using v1 scheme (JAR signing): true" verify.txt || { echo "::error::APK has no v1 signature"; exit 1; }
+          grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" verify.txt || { echo "::error::APK has no v2 signature"; exit 1; }
+          MIN=$("$BT/aapt2" dump badging "$APK" | sed -n "s/^minSdkVersion:'\([0-9]*\)'.*/\1/p")
+          echo "minSdkVersion: $MIN"
+          [ -n "$MIN" ] && [ "$MIN" -le 26 ] || { echo "::error::minSdkVersion $MIN is above 26"; exit 1; }
+          LIST=$(unzip -v "$APK")
+          if echo "$LIST" | grep -E " lib/(x86|x86_64)/"; then echo "::error::APK has x86 libraries"; exit 1; fi
+          if echo "$LIST" | grep -E " lib/.*\.so$" | grep " Stored "; then echo "::error::native libraries are stored uncompressed"; exit 1; fi
+          echo "APK checks passed"
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
