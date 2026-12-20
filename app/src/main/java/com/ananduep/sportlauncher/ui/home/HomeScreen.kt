@@ -104,6 +104,7 @@ fun HomeScreen(
                     height = topBar,
                     centerLabel = null,
                     showClock = false,
+                    showWordmark = false,
                     onStockHome = onStockHome,
                 )
                 Row(

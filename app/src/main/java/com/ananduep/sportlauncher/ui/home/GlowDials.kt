@@ -102,52 +102,107 @@ fun GlowPanel(
     )
 }
 
-private fun DrawScope.pointOn(cx: Float, cy: Float, radius: Float, degrees: Float): Offset {
+/** Point on an ellipse centred at ([cx], [cy]); [degrees] 0 = 3 o'clock, clockwise. */
+private fun pointOn(cx: Float, cy: Float, rx: Float, ry: Float, degrees: Float): Offset {
     val rad = Math.toRadians(degrees.toDouble())
-    return Offset(cx + radius * cos(rad).toFloat(), cy + radius * sin(rad).toFloat())
+    return Offset(cx + rx * cos(rad).toFloat(), cy + ry * sin(rad).toFloat())
 }
 
-/** Arc track, its lit part with a glow, and tick marks. Angles in degrees, 0 = 3 o'clock, clockwise. */
+/**
+ * Where a dial sits inside its area. The arc is part of a wide ellipse whose centre lies towards the
+ * middle of the screen, so it runs up the screen edge like the design picture.
+ */
+private class DialGeometry(val w: Float, val h: Float, leftSide: Boolean) {
+    val cx = if (leftSide) w * 0.82f else w * 0.18f
+    val cy = h * 0.5f
+    val rx = w * 0.70f
+    val ry = h * 0.45f
+    /** Arc ends: bottom-inner to top-inner, passing the outer edge (the right one is the mirror image). */
+    val start = if (leftSide) 120f else -68f
+    val sweep = 128f
+}
+
+/** Track, lit part (with glow) and ticks along an elliptical arc. */
 private fun DrawScope.glowArc(
     theme: AppTheme,
-    cx: Float,
-    cy: Float,
-    radius: Float,
-    start: Float,
-    sweep: Float,
+    g: DialGeometry,
+    inset: Float,
     litStart: Float,
     litSweep: Float,
     litColor: Color,
     ticks: Int,
     majorEvery: Int,
+    thickLit: Boolean,
 ) {
-    val topLeft = Offset(cx - radius, cy - radius)
-    val size = Size(radius * 2, radius * 2)
-    val ring = 5.dp.toPx()
-    drawArc(theme.gaugeTrack, start, sweep, false, topLeft, size, style = Stroke(ring, cap = StrokeCap.Round))
+    val rx = g.rx - inset
+    val ry = g.ry - inset
+    val topLeft = Offset(g.cx - rx, g.cy - ry)
+    val size = Size(rx * 2, ry * 2)
+    val ring = 4.dp.toPx()
+    drawArc(theme.gaugeTrack, g.start, g.sweep, false, topLeft, size, style = Stroke(ring, cap = StrokeCap.Round))
     if (litSweep > 0.5f) {
+        val litWidth = if (thickLit) ring * 3f else ring
         if (theme.glowAlpha > 0f) {
             drawArc(
-                litColor.copy(alpha = 0.22f * theme.glowAlpha + 0.05f),
+                litColor.copy(alpha = 0.25f * theme.glowAlpha + 0.05f),
                 litStart, litSweep, false, topLeft, size,
-                style = Stroke(ring * 4f, cap = StrokeCap.Round),
+                style = Stroke(litWidth * 3f, cap = StrokeCap.Round),
             )
         }
-        drawArc(litColor, litStart, litSweep, false, topLeft, size, style = Stroke(ring, cap = StrokeCap.Round))
+        drawArc(litColor, litStart, litSweep, false, topLeft, size, style = Stroke(litWidth, cap = StrokeCap.Round))
     }
     for (i in 0..ticks) {
-        val a = start + sweep * i / ticks
+        val a = g.start + g.sweep * i / ticks
         val major = i % majorEvery == 0
-        val inner = radius - (if (major) 22.dp else 12.dp).toPx()
-        val outer = radius - 7.dp.toPx()
+        val len = (if (major) 20.dp else 10.dp).toPx()
+        val gap = 8.dp.toPx()
         drawLine(
             if (major) theme.textPrimary else theme.gaugeTick,
-            pointOn(cx, cy, inner, a),
-            pointOn(cx, cy, outer, a),
+            pointOn(g.cx, g.cy, rx - gap, ry - gap, a),
+            pointOn(g.cx, g.cy, rx - gap - len, ry - gap - len, a),
             strokeWidth = (if (major) 2.5.dp else 1.5.dp).toPx(),
             cap = StrokeCap.Round,
         )
     }
+}
+
+/**
+ * The open glowing frame around a dial, as in the design picture: a curve along the screen edge, a top
+ * edge that runs inwards and ends in a slanted corner, and a bottom edge that fades out.
+ */
+private fun DrawScope.dialFrame(theme: AppTheme, g: DialGeometry, leftSide: Boolean) {
+    val w = size.width
+    val pad = 4.dp.toPx()
+    val rx = g.rx + 14.dp.toPx()
+    val ry = g.ry + 10.dp.toPx()
+    val top = pointOn(g.cx, g.cy, rx, ry, if (leftSide) 255f else -75f)
+    val bottom = pointOn(g.cx, g.cy, rx, ry, if (leftSide) 112f else 68f)
+    val rect = androidx.compose.ui.geometry.Rect(g.cx - rx, g.cy - ry, g.cx + rx, g.cy + ry)
+    val slant = size.height * 0.16f
+    val path = androidx.compose.ui.graphics.Path().apply {
+        if (leftSide) {
+            moveTo(w * 0.82f, bottom.y)
+            lineTo(bottom.x, bottom.y)
+            arcTo(rect, 112f, 143f, false)
+            lineTo(w - pad, top.y)
+            lineTo(w - pad - slant * 0.7f, top.y + slant)
+        } else {
+            moveTo(w * 0.18f, bottom.y)
+            lineTo(bottom.x, bottom.y)
+            arcTo(rect, 68f, -143f, false)
+            lineTo(pad, top.y)
+            lineTo(pad + slant * 0.7f, top.y + slant)
+        }
+    }
+    val brush = Brush.horizontalGradient(
+        if (leftSide) listOf(theme.accent, theme.accent, theme.accent.copy(alpha = 0.15f))
+        else listOf(theme.accent.copy(alpha = 0.15f), theme.accent, theme.accent),
+    )
+    if (theme.glowAlpha > 0f) {
+        drawPath(path, brush, alpha = 0.10f * theme.glowAlpha, style = Stroke(26.dp.toPx(), cap = StrokeCap.Round))
+        drawPath(path, brush, alpha = 0.22f * theme.glowAlpha, style = Stroke(10.dp.toPx(), cap = StrokeCap.Round))
+    }
+    drawPath(path, brush, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round))
 }
 
 private fun DrawScope.labelAt(measurer: TextMeasurer, text: String, center: Offset, style: TextStyle) {
@@ -155,10 +210,13 @@ private fun DrawScope.labelAt(measurer: TextMeasurer, text: String, center: Offs
     drawText(layout, topLeft = Offset(center.x - layout.size.width / 2f, center.y - layout.size.height / 2f))
 }
 
+/** Gap between speed labels: 20 up to 120, then 40 (0, 40, 80 … 200 as in the design). */
+private fun labelStep(max: Int): Int = if (max <= 120) 20 else 40
+
 /**
- * Speed panel (left): an arc up the left side with ticks and numbers 0..[maxValue], the speed in
- * big digits. [speed] null shows "--". Above the speed warning ([warning]) the arc and digits turn
- * amber. [hint] replaces the GPS line; [onClick] makes the panel tappable (location prompts).
+ * Speed dial (left): a glowing arc up the left edge with ticks and numbers 0..[maxValue], and the speed
+ * in big italic digits. With no GPS speed it shows a dimmed 0 and one short status line. Above the
+ * speed warning ([warning]) the arc and digits turn amber. [onClick] makes it tappable (location).
  */
 @Composable
 fun SpeedDial(
@@ -177,7 +235,7 @@ fun SpeedDial(
     val target = ((speed ?: 0).coerceIn(0, maxValue)).toFloat() / maxValue
     val fraction by animateFloatAsState(target, tween(300), label = "speed")
     val color = if (warning) WarnAmber else theme.accent
-    GlowPanel(
+    Box(
         modifier
             .then(
                 if (onClick != null) {
@@ -194,48 +252,50 @@ fun SpeedDial(
             },
     ) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            val w = constraints.maxWidth.toFloat()
-            val h = constraints.maxHeight.toFloat()
             val mw = maxWidth
             val mh = maxHeight
-            val labelSize = if (compact) 13.sp else 18.sp
+            val labelSize = if (compact) 13.sp else 20.sp
             Canvas(Modifier.fillMaxSize()) {
-                val r = min(h * 0.44f, w * 0.62f)
-                val cx = w * 0.08f + r
-                val cy = h * 0.5f
-                val start = 105f
-                val sweep = 165f
-                glowArc(theme, cx, cy, r, start, sweep, start, sweep * fraction, color, ticks = 40, majorEvery = 8)
+                val g = DialGeometry(size.width, size.height, leftSide = true)
+                dialFrame(theme, g, leftSide = true)
+                val step = labelStep(maxValue)
+                val majors = (maxValue / step).coerceAtLeast(1)
+                glowArc(theme, g, 0f, g.start, g.sweep * fraction, color, ticks = majors * 5, majorEvery = 5, thickLit = false)
                 val style = TextStyle(color = theme.textPrimary, fontSize = labelSize, fontWeight = FontWeight.Medium)
-                for (i in 0..5) {
-                    val a = start + sweep * i / 5f
-                    labelAt(measurer, (maxValue * i / 5).toString(), pointOn(cx, cy, r - 44.dp.toPx(), a), style)
+                val inset = 50.dp.toPx()
+                for (i in 0..majors) {
+                    val a = g.start + g.sweep * (i * step).toFloat() / maxValue
+                    labelAt(measurer, (i * step).toString(), pointOn(g.cx, g.cy, g.rx - inset, g.ry - inset * 0.8f, a), style)
                 }
             }
             Column(
                 Modifier
                     .align(Alignment.Center)
-                    .offset(x = mw * 0.12f),
+                    .offset(x = mw * 0.16f),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
-                    speed?.toString() ?: "--",
-                    color = if (warning) WarnAmber else theme.textPrimary,
-                    fontSize = (mh.value * 0.26f).coerceIn(34f, 96f).sp,
-                    fontWeight = FontWeight.Black,
+                    (speed ?: 0).toString(),
+                    color = when {
+                        warning -> WarnAmber
+                        speed == null -> theme.textSecondary.copy(alpha = 0.6f)
+                        else -> theme.textPrimary
+                    },
+                    fontSize = (mh.value * 0.3f).coerceIn(34f, 110f).sp,
+                    fontWeight = FontWeight.Bold,
                     fontStyle = FontStyle.Italic,
-                    lineHeight = (mh.value * 0.28f).coerceIn(36f, 100f).sp,
+                    lineHeight = (mh.value * 0.32f).coerceIn(36f, 114f).sp,
                 )
                 Box(
                     Modifier
-                        .width(mw * 0.3f)
+                        .width(mw * 0.32f)
                         .height(2.dp)
                         .background(Brush.horizontalGradient(listOf(Color.Transparent, color, Color.Transparent))),
                 )
                 Text(
                     unitLabel,
                     color = theme.textPrimary,
-                    fontSize = if (compact) 14.sp else 20.sp,
+                    fontSize = if (compact) 14.sp else 22.sp,
                     fontStyle = FontStyle.Italic,
                     modifier = Modifier.padding(top = 4.dp),
                 )
@@ -243,17 +303,17 @@ fun SpeedDial(
                     GpsStatus.Fix -> null
                     GpsStatus.Searching -> "Searching GPS"
                     GpsStatus.NoPermission -> "Location off"
-                    GpsStatus.NoGps -> "No GPS on this unit"
+                    GpsStatus.NoGps -> "No GPS"
                 }
                 if (line != null) {
                     Text(
                         line,
                         color = if (warning) WarnAmber else theme.textSecondary,
-                        fontSize = if (compact) 12.sp else 15.sp,
+                        fontSize = if (compact) 11.sp else 14.sp,
                         fontWeight = if (warning) FontWeight.Bold else FontWeight.Normal,
-                        maxLines = 2,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 4.dp).width(mw * 0.42f),
+                        modifier = Modifier.padding(top = 2.dp).width(mw * 0.4f),
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     )
                 }
@@ -263,9 +323,9 @@ fun SpeedDial(
 }
 
 /**
- * Volume panel (right): the car's media volume as a percentage and an arc up the right side that
- * fills from the bottom, with − and + buttons. When the unit doesn't let apps change the volume,
- * the buttons are replaced by a hint to use the car's own knob.
+ * Volume dial (right): a glowing arc up the right edge that fills from the bottom with a bright, thick
+ * section for the level, the percentage, and − and + buttons. When the unit doesn't let apps change
+ * the volume, the buttons are replaced by a hint to use the car's own knob.
  */
 @Composable
 fun VolumeDial(
@@ -276,20 +336,15 @@ fun VolumeDial(
 ) {
     val theme = LocalAppTheme.current
     val fraction by animateFloatAsState(volume.percent / 100f, tween(200), label = "volume")
-    GlowPanel(modifier.semantics { contentDescription = "Volume ${volume.percent} percent" }) {
+    Box(modifier.semantics { contentDescription = "Volume ${volume.percent} percent" }) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            val w = constraints.maxWidth.toFloat()
-            val h = constraints.maxHeight.toFloat()
             val mw = maxWidth
             val mh = maxHeight
             Canvas(Modifier.fillMaxSize()) {
-                val r = min(h * 0.44f, w * 0.62f)
-                val cx = w - w * 0.08f - r
-                val cy = h * 0.5f
-                val start = 270f
-                val sweep = 165f
-                val lit = sweep * fraction
-                glowArc(theme, cx, cy, r, start, sweep, start + sweep - lit, lit, theme.accent, ticks = 10, majorEvery = 5)
+                val g = DialGeometry(size.width, size.height, leftSide = false)
+                dialFrame(theme, g, leftSide = false)
+                val lit = g.sweep * fraction
+                glowArc(theme, g, 0f, g.start + g.sweep - lit, lit, theme.accent, ticks = 10, majorEvery = 10, thickLit = true)
             }
             Column(
                 Modifier
@@ -297,32 +352,32 @@ fun VolumeDial(
                     .offset(x = -mw * 0.12f),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text("Volume", color = theme.textPrimary, fontSize = if (compact) 15.sp else 22.sp)
+                Text("Volume", color = theme.textPrimary, fontSize = if (compact) 15.sp else 24.sp)
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(
                         if (volume.available) volume.percent.toString() else "--",
                         color = theme.textPrimary,
-                        fontSize = (mh.value * 0.2f).coerceIn(30f, 76f).sp,
-                        fontWeight = FontWeight.Bold,
-                        lineHeight = (mh.value * 0.22f).coerceIn(32f, 80f).sp,
+                        fontSize = (mh.value * 0.22f).coerceIn(30f, 84f).sp,
+                        fontWeight = FontWeight.Medium,
+                        lineHeight = (mh.value * 0.24f).coerceIn(32f, 88f).sp,
                     )
                     Text(
                         "%",
                         color = theme.textPrimary,
-                        fontSize = if (compact) 16.sp else 26.sp,
+                        fontSize = if (compact) 16.sp else 30.sp,
                         modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
                     )
                 }
                 Box(
                     Modifier
-                        .width(mw * 0.34f)
+                        .width(mw * 0.4f)
                         .height(2.dp)
                         .background(Brush.horizontalGradient(listOf(Color.Transparent, theme.accent, Color.Transparent))),
                 )
-                Spacer(Modifier.height(if (compact) 6.dp else 14.dp))
+                Spacer(Modifier.height(if (compact) 6.dp else 16.dp))
                 if (volume.available && !volume.fixed) {
-                    val button = if (compact) 48.dp else 64.dp
-                    Row(horizontalArrangement = Arrangement.spacedBy(if (compact) 18.dp else 30.dp)) {
+                    val button = if (compact) 46.dp else 60.dp
+                    Row(horizontalArrangement = Arrangement.spacedBy(if (compact) 18.dp else 34.dp)) {
                         RoundButton(R.drawable.ic_volume_down, "Volume down", button) { onStep(false) }
                         RoundButton(R.drawable.ic_volume_up, "Volume up", button) { onStep(true) }
                     }

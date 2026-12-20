@@ -106,7 +106,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     val speedUnit: StateFlow<SpeedUnit> =
         store.speedUnit.stateIn(viewModelScope, SharingStarted.Eagerly, SpeedUnit.KMH)
-    val gaugeMax: StateFlow<Int> = store.gaugeMax.stateIn(viewModelScope, SharingStarted.Eagerly, 180)
+    val gaugeMax: StateFlow<Int> = store.gaugeMax.stateIn(viewModelScope, SharingStarted.Eagerly, 200)
 
     /** null until DataStore is read, so the location prompt never flashes up by mistake. */
     val locationPromptDone: StateFlow<Boolean?> =

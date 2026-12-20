@@ -80,6 +80,11 @@ fun TopBar(
     onStockHome: (() -> Unit)? = null,
     /** False on the home screen, which shows its own big clock in the middle. */
     showClock: Boolean = true,
+    /**
+     * False on the home screen (design picture): a small mark, a divider and the small Car home button
+     * instead of the big wordmark.
+     */
+    showWordmark: Boolean = true,
 ) {
     val theme = LocalAppTheme.current
     val status = rememberConnectivity()
@@ -93,19 +98,36 @@ fun TopBar(
             modifier = Modifier.align(Alignment.CenterStart),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = theme.wordmark,
-                color = theme.accent,
-                fontSize = (height.value * 0.46f).coerceIn(24f, 40f).sp,
-                fontWeight = FontWeight.Black,
-                fontStyle = if (theme.wordmarkItalic) FontStyle.Italic else FontStyle.Normal,
-                letterSpacing = 3.sp,
-            )
-            if (theme.showAccentLines) {
-                SlashMarks(Modifier.padding(start = 10.dp).height(height * 0.42f).width(height * 0.55f))
+            if (showWordmark) {
+                Text(
+                    text = theme.wordmark,
+                    color = theme.accent,
+                    fontSize = (height.value * 0.46f).coerceIn(24f, 40f).sp,
+                    fontWeight = FontWeight.Black,
+                    fontStyle = if (theme.wordmarkItalic) FontStyle.Italic else FontStyle.Normal,
+                    letterSpacing = 3.sp,
+                )
+                if (theme.showAccentLines) {
+                    SlashMarks(Modifier.padding(start = 10.dp).height(height * 0.42f).width(height * 0.55f))
+                }
+            } else {
+                // Original mark (the app icon's stripes), not a car maker's logo.
+                Icon(
+                    painterResource(R.drawable.ic_launcher_foreground),
+                    contentDescription = null,
+                    tint = theme.textPrimary,
+                    modifier = Modifier.padding(start = 8.dp).size((height.value * 0.9f).coerceIn(40f, 64f).dp),
+                )
             }
             if (onStockHome != null) {
-                Spacer(Modifier.width(18.dp))
+                Spacer(Modifier.width(14.dp))
+                Box(
+                    Modifier
+                        .width(1.dp)
+                        .height(height * 0.45f)
+                        .background(theme.textSecondary.copy(alpha = 0.5f)),
+                )
+                Spacer(Modifier.width(14.dp))
                 StockHomeButton(height = height, onClick = onStockHome)
             }
         }
@@ -145,6 +167,15 @@ fun TopBar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val iconSize = (height.value * 0.36f).coerceIn(20f, 30f).dp
+            if (!showClock && (status.bluetooth || status.wifi)) {
+                Box(
+                    Modifier
+                        .width(1.dp)
+                        .height(height * 0.45f)
+                        .background(theme.textSecondary.copy(alpha = 0.5f)),
+                )
+                Spacer(Modifier.width(18.dp))
+            }
             if (status.bluetooth) {
                 Icon(
                     painterResource(R.drawable.ic_tile_bluetooth),
@@ -185,20 +216,28 @@ private fun StockHomeButton(height: Dp, onClick: () -> Unit) {
         shape = RoundedCornerShape(50),
         onClick = onClick,
         label = "Open the car's original home screen",
-        modifier = Modifier.height((height.value * 0.72f).coerceAtLeast(48f).dp),
+        modifier = Modifier.height(48.dp),
+        borderColor = Color.Transparent,
     ) {
         Row(
-            Modifier.padding(horizontal = 14.dp),
+            Modifier.padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
                 painterResource(R.drawable.ic_tile_home),
                 contentDescription = null,
-                tint = theme.textSecondary,
-                modifier = Modifier.size(20.dp),
+                tint = theme.accent,
+                modifier = Modifier.size(18.dp),
             )
-            Spacer(Modifier.width(8.dp))
-            Text("Car home", color = theme.textSecondary, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            Spacer(Modifier.width(6.dp))
+            Text(
+                "Car home",
+                color = theme.textPrimary,
+                fontSize = 15.sp,
+                fontStyle = FontStyle.Italic,
+                fontWeight = FontWeight.Medium,
+                letterSpacing = 1.sp,
+            )
         }
     }
 }
@@ -227,6 +266,10 @@ private fun SlashMarks(modifier: Modifier) {
 @Composable
 private fun TopBarAccents(modifier: Modifier) {
     val theme = LocalAppTheme.current
+    if (!theme.showAccentLines) {
+        FrameLine(modifier)
+        return
+    }
     Canvas(modifier) {
         val y = size.height - 1.dp.toPx()
         drawLine(
@@ -247,6 +290,38 @@ private fun TopBarAccents(modifier: Modifier) {
             brush = Brush.verticalGradient(listOf(theme.accent.copy(alpha = 0.05f), theme.accent.copy(alpha = 0.7f))),
             style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round),
         )
+    }
+}
+
+/**
+ * Blue glow and Classic: a glowing frame line along the bottom of the bar that bends up at both ends,
+ * as in the design picture. Drawn once.
+ */
+@Composable
+private fun FrameLine(modifier: Modifier) {
+    val theme = LocalAppTheme.current
+    Canvas(modifier) {
+        val w = size.width
+        val y = size.height - 2.dp.toPx()
+        val bend = 28.dp.toPx()
+        val path = Path().apply {
+            moveTo(0f, size.height * 0.35f)
+            quadraticTo(bend * 0.3f, y, bend * 1.6f, y)
+            lineTo(w * 0.68f, y)
+            lineTo(w * 0.7f + bend * 0.4f, y - 8.dp.toPx())
+            lineTo(w - bend * 1.6f, y - 8.dp.toPx())
+            quadraticTo(w - bend * 0.3f, y - 8.dp.toPx(), w, size.height * 0.3f)
+        }
+        val brush = Brush.horizontalGradient(
+            listOf(theme.accent.copy(alpha = 0.35f), theme.accent, theme.accent, theme.accent.copy(alpha = 0.35f)),
+        )
+        if (theme.glowAlpha > 0f) {
+            drawPath(
+                path, brush, alpha = 0.22f * theme.glowAlpha,
+                style = androidx.compose.ui.graphics.drawscope.Stroke(10.dp.toPx(), cap = StrokeCap.Round),
+            )
+        }
+        drawPath(path, brush, style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx(), cap = StrokeCap.Round))
     }
 }
 

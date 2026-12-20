@@ -46,8 +46,8 @@ class SettingsStore(context: Context) {
 
     val speedUnit: Flow<SpeedUnit> = prefs.map { SpeedUnit.fromKey(it[SPEED_UNIT]) }
 
-    /** Gauge maximum in the chosen unit: 120, 180 or 240. */
-    val gaugeMax: Flow<Int> = prefs.map { p -> p[GAUGE_MAX]?.takeIf { it in GAUGE_MAX_CHOICES } ?: 180 }
+    /** Gauge maximum in the chosen unit: 120, 200 or 240 (200 as in the design; an old 180 becomes 200). */
+    val gaugeMax: Flow<Int> = prefs.map { p -> p[GAUGE_MAX]?.takeIf { it in GAUGE_MAX_CHOICES } ?: 200 }
 
     /** True once the location prompt was answered (Allow or Not now), so it never shows again by itself. */
     val locationPromptDone: Flow<Boolean> = prefs.map { it[LOCATION_PROMPT_DONE] ?: false }
@@ -140,7 +140,7 @@ class SettingsStore(context: Context) {
     }
 }
 
-val GAUGE_MAX_CHOICES = listOf(120, 180, 240)
+val GAUGE_MAX_CHOICES = listOf(120, 200, 240)
 
 /** Speed warning choices in km/h; 0 = off. */
 val SPEED_WARN_CHOICES = listOf(0, 80, 100, 120)
