@@ -228,6 +228,3 @@ private fun GpsStatusLine(status: GpsStatus, hint: String?, iconSize: Dp, compac
 
 private val GpsGreen = Color(0xFF2ECC71)
 private val GpsGrey = Color(0xFF7A7F87)
-
-/** Speed warning colour: amber, so it reads as a caution on both the red and the black theme. */
-private val WarnAmber = Color(0xFFFFB020)
