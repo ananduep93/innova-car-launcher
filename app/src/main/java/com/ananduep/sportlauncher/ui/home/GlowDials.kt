@@ -196,6 +196,8 @@ fun SpeedDial(
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val w = constraints.maxWidth.toFloat()
             val h = constraints.maxHeight.toFloat()
+            val mw = maxWidth
+            val mh = maxHeight
             val labelSize = if (compact) 13.sp else 18.sp
             Canvas(Modifier.fillMaxSize()) {
                 val r = min(h * 0.44f, w * 0.62f)
@@ -213,20 +215,20 @@ fun SpeedDial(
             Column(
                 Modifier
                     .align(Alignment.Center)
-                    .offset(x = maxWidth * 0.12f),
+                    .offset(x = mw * 0.12f),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
                     speed?.toString() ?: "--",
                     color = if (warning) WarnAmber else theme.textPrimary,
-                    fontSize = (maxHeight.value * 0.26f).coerceIn(34f, 96f).sp,
+                    fontSize = (mh.value * 0.26f).coerceIn(34f, 96f).sp,
                     fontWeight = FontWeight.Black,
                     fontStyle = FontStyle.Italic,
-                    lineHeight = (maxHeight.value * 0.28f).coerceIn(36f, 100f).sp,
+                    lineHeight = (mh.value * 0.28f).coerceIn(36f, 100f).sp,
                 )
                 Box(
                     Modifier
-                        .width(maxWidth * 0.3f)
+                        .width(mw * 0.3f)
                         .height(2.dp)
                         .background(Brush.horizontalGradient(listOf(Color.Transparent, color, Color.Transparent))),
                 )
@@ -251,7 +253,7 @@ fun SpeedDial(
                         fontWeight = if (warning) FontWeight.Bold else FontWeight.Normal,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 4.dp).width(maxWidth * 0.42f),
+                        modifier = Modifier.padding(top = 4.dp).width(mw * 0.42f),
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     )
                 }
@@ -278,6 +280,8 @@ fun VolumeDial(
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val w = constraints.maxWidth.toFloat()
             val h = constraints.maxHeight.toFloat()
+            val mw = maxWidth
+            val mh = maxHeight
             Canvas(Modifier.fillMaxSize()) {
                 val r = min(h * 0.44f, w * 0.62f)
                 val cx = w - w * 0.08f - r
@@ -290,7 +294,7 @@ fun VolumeDial(
             Column(
                 Modifier
                     .align(Alignment.Center)
-                    .offset(x = -maxWidth * 0.12f),
+                    .offset(x = -mw * 0.12f),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text("Volume", color = theme.textPrimary, fontSize = if (compact) 15.sp else 22.sp)
@@ -298,9 +302,9 @@ fun VolumeDial(
                     Text(
                         if (volume.available) volume.percent.toString() else "--",
                         color = theme.textPrimary,
-                        fontSize = (maxHeight.value * 0.2f).coerceIn(30f, 76f).sp,
+                        fontSize = (mh.value * 0.2f).coerceIn(30f, 76f).sp,
                         fontWeight = FontWeight.Bold,
-                        lineHeight = (maxHeight.value * 0.22f).coerceIn(32f, 80f).sp,
+                        lineHeight = (mh.value * 0.22f).coerceIn(32f, 80f).sp,
                     )
                     Text(
                         "%",
@@ -311,7 +315,7 @@ fun VolumeDial(
                 }
                 Box(
                     Modifier
-                        .width(maxWidth * 0.34f)
+                        .width(mw * 0.34f)
                         .height(2.dp)
                         .background(Brush.horizontalGradient(listOf(Color.Transparent, theme.accent, Color.Transparent))),
                 )

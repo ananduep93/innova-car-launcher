@@ -74,6 +74,8 @@ fun HomeCenter(
 
     BoxWithConstraints(modifier) {
         val clockSize = (maxHeight.value * 0.27f).coerceIn(40f, 120f)
+        val mw = maxWidth
+        val mh = maxHeight
         Column(
             Modifier.align(Alignment.Center),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -123,12 +125,12 @@ fun HomeCenter(
             Spacer(Modifier.height(if (compact) 8.dp else 16.dp))
             Box(
                 Modifier
-                    .width(maxWidth * 0.85f)
+                    .width(mw * 0.85f)
                     .height(2.dp)
                     .background(Brush.horizontalGradient(listOf(Color.Transparent, theme.accent, Color.Transparent))),
             )
             Spacer(Modifier.height(if (compact) 8.dp else 18.dp))
-            WeatherRow(weather, onWeatherClick, iconSize = if (compact) 44.dp else (maxHeight * 0.2f).coerceIn(56.dp, 96.dp), compact = compact)
+            WeatherRow(weather, onWeatherClick, iconSize = if (compact) 44.dp else (mh * 0.2f).coerceIn(56.dp, 96.dp), compact = compact)
         }
     }
 }

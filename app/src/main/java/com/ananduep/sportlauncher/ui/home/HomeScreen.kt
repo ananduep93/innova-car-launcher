@@ -93,6 +93,7 @@ fun HomeScreen(
             val dock = if (compact) 74.dp else (maxHeight * 0.18f).coerceIn(96.dp, 150.dp)
             val pad = (maxWidth * 0.016f).coerceIn(8.dp, 24.dp)
             val gap = if (compact) 6.dp else (maxHeight * 0.02f).coerceIn(8.dp, 16.dp)
+            val barInset = maxWidth * 0.1f
             Column(
                 Modifier
                     .fillMaxSize()
@@ -147,7 +148,7 @@ fun HomeScreen(
                     Modifier
                         .height(bars)
                         .fillMaxWidth()
-                        .padding(horizontal = maxWidth * 0.1f),
+                        .padding(horizontal = barInset),
                     horizontalArrangement = Arrangement.spacedBy(gap * 2),
                 ) {
                     if (nav != null) {
