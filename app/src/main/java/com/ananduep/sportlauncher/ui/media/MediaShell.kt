@@ -141,3 +141,28 @@ private fun DockItem(place: DockPlace, selected: Boolean, compact: Boolean, onCl
         )
     }
 }
+
+/** Screen heading as in the designs: icon and capitals between two glowing lines. */
+@Composable
+fun ScreenTitle(@DrawableRes icon: Int, title: String, modifier: Modifier = Modifier, compact: Boolean = false) {
+    val theme = LocalAppTheme.current
+    Row(modifier.height(if (compact) 40.dp else 56.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier
+                .weight(1f)
+                .height(2.dp)
+                .background(Brush.horizontalGradient(listOf(Color.Transparent, theme.accent))),
+        )
+        Spacer(Modifier.width(18.dp))
+        Icon(painterResource(icon), contentDescription = null, tint = theme.accent, modifier = Modifier.size(if (compact) 24.dp else 34.dp))
+        Spacer(Modifier.width(12.dp))
+        Text(title, color = theme.textPrimary, fontSize = if (compact) 18.sp else 28.sp, fontWeight = FontWeight.Medium, letterSpacing = 2.sp)
+        Spacer(Modifier.width(18.dp))
+        Box(
+            Modifier
+                .weight(1f)
+                .height(2.dp)
+                .background(Brush.horizontalGradient(listOf(theme.accent, Color.Transparent))),
+        )
+    }
+}

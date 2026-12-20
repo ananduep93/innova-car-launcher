@@ -29,6 +29,10 @@ import com.ananduep.sportlauncher.ui.theme.BlueGlowTheme
 import com.ananduep.sportlauncher.ui.theme.themeByKey
 import com.ananduep.sportlauncher.update.UpdateManager
 import com.ananduep.sportlauncher.audio.VolumeTracker
+import com.ananduep.sportlauncher.audio.CarEqualizer
+import com.ananduep.sportlauncher.data.MusicLibrary
+import com.ananduep.sportlauncher.data.Song
+import com.ananduep.sportlauncher.map.MapTiles
 import com.ananduep.sportlauncher.weather.WeatherTracker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -44,7 +48,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 
-enum class Screen { Home, AllApps, Settings, EditShortcuts, Audio, NowPlaying }
+enum class Screen { Home, AllApps, Settings, EditShortcuts, Audio, NowPlaying, Phone, Sound, CarSettings, Library, Navigation }
 
 data class AppsState(
     val apps: List<AppEntry> = emptyList(),
@@ -102,9 +106,37 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         _showQueue.value = show
     }
 
+    /** System equalizer for the Sound screen (opened the first time that screen shows). */
+    val equalizer = CarEqualizer(app)
+
+    /** Map pictures for the Navigation screen. */
+    val mapTiles = MapTiles(viewModelScope)
+
+    /** Songs on the unit for the Library screen; null while loading. */
+    private val _songs = MutableStateFlow<List<Song>?>(null)
+    val songs: StateFlow<List<Song>?> = _songs.asStateFlow()
+
+    /** Whether the Library may read the songs on the unit (storage / music permission). */
+    private val _musicPermission = MutableStateFlow(MusicLibrary.hasPermission(app))
+    val musicPermission: StateFlow<Boolean> = _musicPermission.asStateFlow()
+
+    /** Called after the permission prompt closes: reads the answer and loads the songs if allowed. */
+    fun musicPermissionChanged() {
+        _musicPermission.value = MusicLibrary.hasPermission(getApplication())
+        if (_musicPermission.value) loadSongs()
+    }
+
+    fun loadSongs() {
+        viewModelScope.launch {
+            _songs.value = null
+            _songs.value = withContext(Dispatchers.IO) { MusicLibrary.load(getApplication()) }
+        }
+    }
+
     /** Music bar on home: the Now Playing screen (needs Notification access to show the song). */
     fun openNowPlayingScreen() {
         if (!nowPlaying.state.value.hasAccess) {
+            show(Screen.Home)
             _showMediaPrompt.value = true
             return
         }
@@ -289,6 +321,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         _screen.value = screen
         if (screen == Screen.EditShortcuts) refreshTileTargets()
         if (screen == Screen.Audio) refreshAudioSources()
+        if (screen == Screen.Library) loadSongs()
         if (screen != Screen.EditShortcuts) _editingTile.value = null
     }
 
@@ -424,6 +457,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         nowPlaying.stop()
         weather.stop()
         volume.stop()
+        equalizer.release()
         try {
             getApplication<Application>().unregisterReceiver(packageReceiver)
         } catch (_: Throwable) {
