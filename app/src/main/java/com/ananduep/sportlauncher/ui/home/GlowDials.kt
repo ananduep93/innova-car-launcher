@@ -419,10 +419,12 @@ fun VolumeDial(
             if (volume.available && !volume.fixed) {
                 val button = (mh.value * 0.15f).coerceIn(44f, 84f).dp
                 val spread = (s * 0.13f).dp
-                Box(Modifier.fillMaxSize().centerAt(cx - spread, mh * 0.77f)) {
+                // A little left of the text centre, so + stays clear of the arc's bottom tick.
+                val bx = cx - (s * 0.03f).dp
+                Box(Modifier.fillMaxSize().centerAt(bx - spread, mh * 0.76f)) {
                     RoundButton(R.drawable.ic_volume_down, "Volume down", button) { onStep(false) }
                 }
-                Box(Modifier.fillMaxSize().centerAt(cx + spread, mh * 0.77f)) {
+                Box(Modifier.fillMaxSize().centerAt(bx + spread, mh * 0.76f)) {
                     RoundButton(R.drawable.ic_volume_up, "Volume up", button) { onStep(true) }
                 }
             } else {

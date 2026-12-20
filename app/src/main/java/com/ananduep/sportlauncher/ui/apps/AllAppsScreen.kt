@@ -91,6 +91,8 @@ fun AllAppsScreen(
     var menuFor by remember { mutableStateOf<AppEntry?>(null) }
     MediaShell(selected = DockPlace.Home, onDock = onDock) { shell ->
         val compact = shell.compact
+        // Big icons as in the design picture (about five across on the car's screen).
+        val iconSize = if (compact) 56.dp else (shell.maxHeight * 0.17f).coerceIn(84.dp, 128.dp)
         // Design picture: a slim "APPS" title and a grid of big app icons. Car / Media / All are
         // small chips at the end of the title line so the grid keeps the room.
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -120,7 +122,7 @@ fun AllAppsScreen(
             }
         } else {
             LazyVerticalGrid(
-                columns = GridCells.Adaptive(if (compact) 96.dp else 136.dp),
+                columns = GridCells.Adaptive(if (compact) 96.dp else iconSize * 1.9f),
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
@@ -130,7 +132,7 @@ fun AllAppsScreen(
                 items(shown, key = { it.key }) { app ->
                     AppIconCell(
                         app = app,
-                        iconSize = if (compact) 56.dp else 84.dp,
+                        iconSize = iconSize,
                         showPackage = debugPackages,
                         onClick = { onAppClick(app) },
                         onLongClick = { menuFor = app },
@@ -251,7 +253,7 @@ private fun AppIconCell(
         Text(
             text = app.label,
             color = theme.textPrimary,
-            fontSize = if (iconSize < 70.dp) 14.sp else 17.sp,
+            fontSize = if (iconSize < 70.dp) 14.sp else 19.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,

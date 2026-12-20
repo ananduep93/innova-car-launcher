@@ -159,7 +159,7 @@ jobs:
             adb shell wm size 1280x720
             adb shell wm density 160
             adb logcat -c
-            ./gradlew connectedDebugAndroidTest --no-daemon --stacktrace || touch ui-tests-failed
+            ./gradlew connectedDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true --no-daemon --stacktrace || touch ui-tests-failed
             mkdir -p emulator-shots
             adb pull /sdcard/Android/data/com.ananduep.sportlauncher/files/shots emulator-shots || true
             adb logcat -d > logcat.txt || true
