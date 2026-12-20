@@ -70,6 +70,7 @@ fun HomeScreen(
     updateAvailable: Boolean = false,
     onAudio: () -> Unit = {},
     speedWarning: Boolean = false,
+    onStockHome: (() -> Unit)? = null,
 ) {
     val nav = tiles.firstOrNull { it.id == NAV_ID }
     val music = tiles.firstOrNull { it.id == MUSIC_ID }
@@ -100,7 +101,12 @@ fun HomeScreen(
                     .padding(horizontal = pad, vertical = gap * 0.6f),
                 verticalArrangement = Arrangement.spacedBy(gap),
             ) {
-                TopBar(height = topBar, onClockLongPress = onOpenSettings, updateBadge = updateAvailable)
+                TopBar(
+                    height = topBar,
+                    onClockLongPress = onOpenSettings,
+                    updateBadge = updateAvailable,
+                    onStockHome = onStockHome,
+                )
                 Row(
                     Modifier
                         .weight(1f)

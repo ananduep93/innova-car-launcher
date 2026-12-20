@@ -1,8 +1,10 @@
 package com.ananduep.sportlauncher.data
 
 import android.app.role.RoleManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
@@ -62,6 +64,50 @@ object HomeRole {
             null
         }
     }
+
+    /**
+     * The car's own home screen (the stock launcher): another app that answers HOME. System apps
+     * come first; Android's "FallbackHome" (in Settings) is never picked.
+     */
+    fun stockHome(context: Context): ComponentName? = try {
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        context.packageManager.queryIntentActivities(intent, 0)
+            .map { it.activityInfo }
+            .filter { it.packageName != context.packageName && it.packageName !in NOT_A_HOME_SCREEN }
+            .sortedByDescending { (it.applicationInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0 }
+            .firstOrNull()
+            ?.let { ComponentName(it.packageName, it.name) }
+    } catch (t: Throwable) {
+        Log.w("HomeRole", "stockHome lookup failed", t)
+        null
+    }
+
+    /**
+     * "Car home" button: opens the car's original home screen right now. Sport Launcher stays the
+     * Home app, so HOME brings it back. If the stock launcher can't be found or opened, opens
+     * Android's Home app setting instead.
+     */
+    fun openStockHome(context: Context) {
+        val stock = stockHome(context)
+        if (stock != null) {
+            try {
+                context.startActivity(
+                    Intent(Intent.ACTION_MAIN)
+                        .addCategory(Intent.CATEGORY_HOME)
+                        .setComponent(stock)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+                context.toast("Original home screen. Press HOME for Sport Launcher")
+                return
+            } catch (t: Throwable) {
+                Log.w("HomeRole", "Could not open $stock", t)
+            }
+        }
+        context.toast("Pick the car's original Launcher here")
+        openHomeSettings(context)
+    }
+
+    private val NOT_A_HOME_SCREEN = setOf("android", "com.android.settings", "com.android.tv.settings")
 
     /** Settings screens to try, in order, when the role dialog is not available or was refused. */
     fun homeSettingsIntents(): List<Intent> = listOf(

@@ -40,6 +40,9 @@ See [PLAN.md](PLAN.md) for the full plan. All six phases are built.
   file and refuses a damaged or cut-short download.
 - **Parked only**: Settings and Edit shortcuts open only when the gauge shows 5 km/h or less (or there
   is no GPS fix). While moving you get "Available when parked".
+- **Car home** (0.6.0): a small button next to the wordmark opens the car's original home screen.
+  Sport Launcher stays the Home app, so HOME brings it back. Settings also has **Choose the Home app**
+  to switch back to the original home for good.
 - **BACK** on the home screen does nothing, like a normal home screen. **HOME** closes any open screen.
 
 No analytics, no accounts, no Toyota logos or trademarked artwork. The internet permission is used only
