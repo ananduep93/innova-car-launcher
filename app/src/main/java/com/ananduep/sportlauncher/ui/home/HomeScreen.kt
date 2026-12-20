@@ -69,6 +69,8 @@ fun HomeScreen(
     onWeatherClick: () -> Unit = {},
     volume: VolumeState = VolumeState(),
     onVolumeStep: (up: Boolean) -> Unit = {},
+    /** The dock's Settings shortcut (the clock's long-press always opens the launcher settings). */
+    onSettingsShortcut: () -> Unit = onOpenSettings,
 ) {
     val nav = tiles.firstOrNull { it.id == NAV_ID }
     val music = tiles.firstOrNull { it.id == MUSIC_ID }
@@ -78,7 +80,7 @@ fun HomeScreen(
         add(Shortcut("Apps", R.drawable.ic_apps, onAllApps))
         add(Shortcut("Audio", R.drawable.ic_tile_music, onAudio))
         rowTiles.forEach { t -> add(Shortcut(t.label, t.iconRes, { onTileClick(t) }, { onTileLongPress(t) })) }
-        add(Shortcut("Settings", R.drawable.ic_tile_settings, onOpenSettings))
+        add(Shortcut("Settings", R.drawable.ic_tile_settings, onSettingsShortcut))
     }
 
     CarbonBackground(Modifier.fillMaxSize()) {

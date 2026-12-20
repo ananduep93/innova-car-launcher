@@ -57,7 +57,9 @@ import com.ananduep.sportlauncher.data.AppEntry
 import com.ananduep.sportlauncher.data.AppGroups
 import com.ananduep.sportlauncher.data.AppTab
 import com.ananduep.sportlauncher.data.TileConfig
-import com.ananduep.sportlauncher.ui.common.SubScreen
+import com.ananduep.sportlauncher.ui.media.DockPlace
+import com.ananduep.sportlauncher.ui.media.MediaShell
+import com.ananduep.sportlauncher.ui.media.ScreenTitle
 import com.ananduep.sportlauncher.ui.home.MinTouch
 import com.ananduep.sportlauncher.ui.home.PressableSurface
 import com.ananduep.sportlauncher.ui.home.TopBar
@@ -77,17 +79,17 @@ fun AllAppsScreen(
     tiles: List<TileConfig> = emptyList(),
     onPutOnTile: (tileId: String, app: AppEntry) -> Unit = { _, _ -> },
     onAppInfo: (AppEntry) -> Unit = {},
+    onDock: (DockPlace) -> Unit = {},
 ) {
     val theme = LocalAppTheme.current
     var tabName by rememberSaveable { mutableStateOf(AppTab.CAR.name) }
     val tab = AppTab.valueOf(tabName)
     val shown = remember(apps, tab) { AppGroups.filter(apps, tab) }
     var menuFor by remember { mutableStateOf<AppEntry?>(null) }
-    SubScreen(
-        title = if (loaded) "All apps (${apps.size})" else "All apps",
-        backLabel = "Home",
-        onBack = onBack,
-        actions = {
+    MediaShell(selected = DockPlace.Home, onDock = onDock) { shell ->
+        val gap = if (shell.compact) 8.dp else 14.dp
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            ScreenTitle(R.drawable.ic_apps, if (loaded) "APPS (${apps.size})" else "APPS", Modifier.weight(1f))
             // Debug toggle: the whole row is the touch target, not just the small switch.
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -111,10 +113,10 @@ fun AllAppsScreen(
                     ),
                 )
             }
-        },
-    ) { size ->
+        }
+        Spacer(Modifier.height(gap))
         AppTabs(selected = tab, counts = AppTab.entries.associateWith { AppGroups.filter(apps, it).size }, onSelect = { tabName = it.name })
-        Spacer(Modifier.height(size.metrics.gap))
+        Spacer(Modifier.height(gap))
         if (!loaded) {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Text("Loading apps…", color = theme.textSecondary, fontSize = 18.sp)
@@ -129,13 +131,13 @@ fun AllAppsScreen(
             }
         } else {
             LazyVerticalGrid(
-                columns = appGridColumns(size.compact),
+                columns = appGridColumns(shell.compact),
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
                 contentPadding = PaddingValues(bottom = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(size.metrics.gap),
-                verticalArrangement = Arrangement.spacedBy(size.metrics.gap),
+                horizontalArrangement = Arrangement.spacedBy(gap),
+                verticalArrangement = Arrangement.spacedBy(gap),
             ) {
                 items(shown, key = { it.key }) { app ->
                     AppCell(

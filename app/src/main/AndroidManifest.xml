@@ -12,7 +12,15 @@
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <!-- Lets the updater hand a downloaded update to Android's installer (user confirms each one). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-    <!-- No storage, contacts, phone or microphone. Now playing uses Notification access (see the service below). -->
+    <!-- Sound screen: the system equalizer (install-time, no prompt). -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- Settings screen: show whether Wi-Fi is on (install-time, no prompt). -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <!-- Library screen only, asked the first time it opens: read the songs stored on the unit.
+         Android 13+ asks for "Music and audio"; older versions for files. -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+    <!-- No contacts, phone or microphone. Now playing uses Notification access (see the service below). -->
 
     <!-- Android 11 package visibility: let us see every app that has a launcher entry. -->
     <queries>

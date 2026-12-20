@@ -35,6 +35,15 @@ import com.ananduep.sportlauncher.ui.apps.AllAppsScreen
 import com.ananduep.sportlauncher.ui.audio.AudioScreen
 import com.ananduep.sportlauncher.ui.media.DockPlace
 import com.ananduep.sportlauncher.ui.media.NowPlayingScreen
+import com.ananduep.sportlauncher.data.MusicLibrary
+import com.ananduep.sportlauncher.data.startSafely
+import com.ananduep.sportlauncher.ui.screens.CarSettingsScreen
+import com.ananduep.sportlauncher.ui.screens.LibraryScreen
+import com.ananduep.sportlauncher.ui.screens.MapPosition
+import com.ananduep.sportlauncher.ui.screens.NavigationScreen
+import com.ananduep.sportlauncher.ui.screens.PhoneScreen
+import com.ananduep.sportlauncher.ui.screens.SoundScreen
+import com.ananduep.sportlauncher.ui.screens.carSettingsSections
 import com.ananduep.sportlauncher.ui.edit.EditShortcutsScreen
 import com.ananduep.sportlauncher.ui.home.HomeScreen
 import com.ananduep.sportlauncher.ui.home.LocationPrompt
@@ -60,6 +69,25 @@ class MainActivity : ComponentActivity() {
 
     /** True when the request came from tapping the gauge: then a permanent "deny" opens the permission page. */
     private var locationAskedFromGauge = false
+
+    /** Music library permission (Library screen). */
+    private val musicPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            vm.loadSongs()
+        } else if (!shouldShowRequestPermissionRationale(MusicLibrary.permission)) {
+            toast("Allow Music and audio (or Files) for Sport Launcher on this page")
+            openAppPermissionPage()
+        }
+        vm.musicPermissionChanged()
+    }
+
+    fun requestMusicPermission() {
+        try {
+            musicPermission.launch(MusicLibrary.permission)
+        } catch (_: Throwable) {
+            openAppPermissionPage()
+        }
+    }
 
     private val locationRequest = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
         val granted = result[Manifest.permission.ACCESS_FINE_LOCATION] == true
@@ -159,6 +187,7 @@ class MainActivity : ComponentActivity() {
                     onOpenPermissionPage = ::openAppPermissionPage,
                     onOpenLocationSettings = ::openLocationSettings,
                     onOpenNotificationAccess = ::openNotificationAccess,
+                    onRequestMusicPermission = ::requestMusicPermission,
                 )
             }
         }
@@ -233,6 +262,7 @@ private fun LauncherApp(
     onOpenPermissionPage: () -> Unit,
     onOpenLocationSettings: () -> Unit,
     onOpenNotificationAccess: () -> Unit,
+    onRequestMusicPermission: () -> Unit,
 ) {
     val context = LocalContext.current
     val screen by vm.screen.collectAsStateWithLifecycle()
@@ -252,6 +282,28 @@ private fun LauncherApp(
     val hideBars by vm.hideSystemBars.collectAsStateWithLifecycle()
     val speedWarn by vm.speedWarnKmh.collectAsStateWithLifecycle()
     val weatherState by vm.weather.state.collectAsStateWithLifecycle()
+
+    /** Opens the car's own app behind a tile (phone, sound, navigation...). */
+    fun tileOpen(id: String): Boolean {
+        val tile = tiles.firstOrNull { it.id == id } ?: return false
+        vm.openTile(context, tile)
+        return true
+    }
+
+    /** The media dock on the new screens. */
+    val onDock: (DockPlace) -> Unit = { place ->
+        when (place) {
+            DockPlace.Home -> vm.goHome()
+            DockPlace.Library -> vm.show(Screen.Library)
+            DockPlace.Music -> vm.openNowPlayingScreen()
+            DockPlace.Queue -> {
+                vm.openNowPlayingScreen()
+                vm.setShowQueue(true)
+            }
+            DockPlace.Sound -> vm.show(Screen.Sound)
+            DockPlace.Settings -> vm.show(Screen.CarSettings)
+        }
+    }
     val volumeState by vm.volume.state.collectAsStateWithLifecycle()
     val overSpeed = speedWarn > 0 && (speedState.kmh ?: 0) > speedWarn
 
@@ -293,7 +345,14 @@ private fun LauncherApp(
                     speedState.locationOff -> onOpenLocationSettings
                     else -> null
                 },
-                onTileClick = { vm.openTile(context, it) },
+                onTileClick = { tile ->
+                    when (tile.id) {
+                        "phone" -> vm.show(Screen.Phone)
+                        "sound" -> vm.show(Screen.Sound)
+                        "navigation" -> vm.show(Screen.Navigation)
+                        else -> vm.openTile(context, tile)
+                    }
+                },
                 onTileLongPress = { vm.editTile(it.id) },
                 onPrevious = vm.nowPlaying::previous,
                 onPlayPause = vm.nowPlaying::playPause,
@@ -302,6 +361,7 @@ private fun LauncherApp(
                 onNowPlayingClick = vm::openNowPlayingScreen,
                 onAllApps = { vm.show(Screen.AllApps) },
                 onOpenSettings = { vm.show(Screen.Settings) },
+                onSettingsShortcut = { vm.show(Screen.CarSettings) },
                 updateAvailable = updateState is UpdateState.Available || updateState is UpdateState.NeedsPermission,
                 onAudio = { vm.show(Screen.Audio) },
                 speedWarning = overSpeed,
@@ -332,16 +392,77 @@ private fun LauncherApp(
                     onShowQueue = vm::setShowQueue,
                     onDock = { place ->
                         when (place) {
-                            DockPlace.Home -> vm.goHome()
-                            DockPlace.Library -> vm.openNowPlaying(context)
                             DockPlace.Music -> vm.setShowQueue(false)
                             DockPlace.Queue -> vm.setShowQueue(true)
-                            DockPlace.Sound -> tiles.firstOrNull { it.id == "sound" }?.let { vm.openTile(context, it) }
-                            DockPlace.Settings -> vm.show(Screen.Settings)
+                            else -> onDock(place)
                         }
                     },
                 )
             }
+
+            Screen.Phone -> PhoneScreen(
+                typingAllowed = !vm.isMoving(),
+                onCall = { number ->
+                    if (vm.isMoving()) {
+                        context.toast("Available when parked")
+                    } else {
+                        context.startSafely(
+                            Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null)),
+                            failMessage = "The car's phone app can't take a number. Opening it",
+                        ) || tileOpen("phone")
+                    }
+                },
+                onOpenPhoneApp = { tileOpen("phone") },
+                onDock = onDock,
+            )
+
+            Screen.Sound -> {
+                val eq by vm.equalizer.state.collectAsStateWithLifecycle()
+                SoundScreen(
+                    eq = eq,
+                    onOpen = vm.equalizer::open,
+                    onBand = vm.equalizer::setBand,
+                    onPreset = vm.equalizer::applyPreset,
+                    onOpenCarSound = { tileOpen("sound") },
+                    onDock = onDock,
+                )
+            }
+
+            Screen.Library -> {
+                val songs by vm.songs.collectAsStateWithLifecycle()
+                val permission by vm.musicPermission.collectAsStateWithLifecycle()
+                LibraryScreen(
+                    songs = songs,
+                    hasPermission = permission,
+                    onAllow = onRequestMusicPermission,
+                    onPlay = { song -> context.startSafely(MusicLibrary.playIntent(song), failMessage = "No music app can play this song") },
+                    onOpenPlayer = { vm.openNowPlaying(context) },
+                    onDock = onDock,
+                )
+            }
+
+            Screen.Navigation -> {
+                // The map follows the GPS fix the speed dial already uses (read once a second).
+                val position = vm.speed.lastLocation()?.takeIf { speedState.status == GpsStatus.Fix }
+                    ?.let { MapPosition(it.latitude, it.longitude, if (it.hasBearing()) it.bearing else null) }
+                NavigationScreen(
+                    position = position,
+                    tiles = vm.mapTiles,
+                    onOpenMaps = { tileOpen("navigation") },
+                    onDock = onDock,
+                )
+            }
+
+            Screen.CarSettings -> CarSettingsScreen(
+                sections = carSettingsSections(
+                    context = context,
+                    vm = vm,
+                    theme = theme,
+                    locationOn = speedState.status != GpsStatus.NoPermission && !speedState.locationOff,
+                    openTile = ::tileOpen,
+                ),
+                onDock = onDock,
+            )
 
             Screen.Audio -> {
                 val sources by vm.audioSources.collectAsStateWithLifecycle()
@@ -362,6 +483,7 @@ private fun LauncherApp(
                 tiles = tiles,
                 onPutOnTile = { tileId, app -> vm.putAppOnTile(context, tileId, app) },
                 onAppInfo = { vm.openAppInfo(context, it) },
+                onDock = onDock,
             )
 
             Screen.Settings -> {
