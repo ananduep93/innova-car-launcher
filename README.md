@@ -147,7 +147,9 @@ uninstall the old one first (your stock launcher is not affected).
 
 - Kotlin, Jetpack Compose (Material 3), single module, minSdk 26 (Android 8.0), targetSdk 34,
   landscape only. APKs are signed with v1 + v2, native libraries are ARM only (armeabi-v7a,
-  arm64-v8a) and stored compressed, so every head-unit installer can read them.
+  arm64-v8a) and stored compressed, so every head-unit installer can read them. The Gradle plugin
+  leaves out v1 at this minSdk, so the GitHub workflows sign the APK again with `apksigner`
+  (same key). An APK built on a PC has v2 only; use the Releases APK for the car.
 - All colours are in `ui/theme/AppTheme.kt`. A second theme only needs a new `AppTheme` value.
 - The layout sizes itself from the space Android gives it after the side rail and bottom bar
   (WindowInsets), so it works at 1280 × 720 and in smaller areas such as 1180 × 660.

@@ -83,10 +83,20 @@ jobs:
           ./gradlew assembleRelease --no-daemon --stacktrace
 
       - name: Check signature and version
+        env:
+          SP: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          KA: ${{ secrets.SIGNING_KEY_ALIAS }}
+          KP: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: |
           APK=app/build/outputs/apk/release/app-release.apk
           BT="$ANDROID_HOME/build-tools/36.0.0"
           test -f "$APK" || { echo "::error::No signed APK was produced"; exit 1; }
+          # The Android Gradle plugin leaves out the v1 signature when minSdk is 24 or more, even when
+          # asked for it. Sign again with the same release key, v1 and v2 on, so every head-unit
+          # installer accepts it. Same key, so in-app updates keep working.
+          "$BT/apksigner" sign --ks "$RUNNER_TEMP/release.jks" --ks-pass env:SP \
+            --ks-key-alias "$KA" --key-pass env:KP \
+            --v1-signing-enabled true --v2-signing-enabled true --min-sdk-version 26 "$APK"
           "$BT/apksigner" verify --print-certs "$APK" | grep "SHA-256"
           # Car head units: the APK must carry v1 and v2 signatures and run on Android 8.0 (API 26).
           "$BT/apksigner" verify -v --min-sdk-version 26 "$APK" | tee verify.txt

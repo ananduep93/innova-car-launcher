@@ -40,6 +40,11 @@ jobs:
         run: |
           APK=$(ls app/build/outputs/apk/debug/*.apk | head -n 1)
           BT="$ANDROID_HOME/build-tools/36.0.0"
+          # The Android Gradle plugin leaves out the v1 signature when minSdk is 24 or more, even when
+          # asked for it, so sign again with apksigner (same debug key) with v1 and v2 switched on.
+          "$BT/apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:android \
+            --ks-key-alias androiddebugkey --key-pass pass:android \
+            --v1-signing-enabled true --v2-signing-enabled true --min-sdk-version 26 "$APK"
           "$BT/apksigner" verify -v --min-sdk-version 26 "$APK" | tee verify.txt
           grep -q "Verified using v1 scheme (JAR signing): true" verify.txt || { echo "::error::APK has no v1 signature"; exit 1; }
           grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" verify.txt || { echo "::error::APK has no v2 signature"; exit 1; }
