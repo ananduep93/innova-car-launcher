@@ -66,8 +66,8 @@ data class SettingsSection(val name: String, @param:DrawableRes val icon: Int, v
 fun CarSettingsScreen(sections: List<SettingsSection>, onDock: (DockPlace) -> Unit) {
     val theme = LocalAppTheme.current
     var selected by rememberSaveable { mutableStateOf(0) }
-    MediaShell(selected = DockPlace.Settings, onDock = onDock) { size ->
-        val compact = size.compact
+    MediaShell(selected = DockPlace.Settings, onDock = onDock) { shell ->
+        val compact = shell.compact
         ScreenTitle(R.drawable.ic_tile_settings, "SETTINGS", compact = compact)
         Spacer(Modifier.height(if (compact) 6.dp else 12.dp))
         Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 24.dp)) {

@@ -52,8 +52,8 @@ fun SoundScreen(
 ) {
     val theme = LocalAppTheme.current
     LaunchedEffect(Unit) { onOpen() }
-    MediaShell(selected = DockPlace.Sound, onDock = onDock) { size ->
-        val compact = size.compact
+    MediaShell(selected = DockPlace.Sound, onDock = onDock) { shell ->
+        val compact = shell.compact
         ScreenTitle(R.drawable.ic_tile_sound, "SOUND", compact = compact)
         Spacer(Modifier.height(if (compact) 6.dp else 12.dp))
         Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (compact) 12.dp else 28.dp)) {

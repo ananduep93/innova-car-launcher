@@ -86,8 +86,8 @@ fun AllAppsScreen(
     val tab = AppTab.valueOf(tabName)
     val shown = remember(apps, tab) { AppGroups.filter(apps, tab) }
     var menuFor by remember { mutableStateOf<AppEntry?>(null) }
-    MediaShell(selected = DockPlace.Home, onDock = onDock) { size ->
-        val gap = if (size.compact) 8.dp else 14.dp
+    MediaShell(selected = DockPlace.Home, onDock = onDock) { shell ->
+        val gap = if (shell.compact) 8.dp else 14.dp
         Row(verticalAlignment = Alignment.CenterVertically) {
             ScreenTitle(R.drawable.ic_apps, if (loaded) "APPS (${apps.size})" else "APPS", Modifier.weight(1f))
             // Debug toggle: the whole row is the touch target, not just the small switch.
@@ -131,7 +131,7 @@ fun AllAppsScreen(
             }
         } else {
             LazyVerticalGrid(
-                columns = appGridColumns(size.compact),
+                columns = appGridColumns(shell.compact),
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),

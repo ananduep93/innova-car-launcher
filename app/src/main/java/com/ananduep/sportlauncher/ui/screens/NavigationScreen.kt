@@ -62,8 +62,8 @@ fun NavigationScreen(
     val theme = LocalAppTheme.current
     var zoom by rememberSaveable { mutableIntStateOf(15) }
     val loaded by tiles.tiles.collectAsStateWithLifecycle()
-    MediaShell(selected = DockPlace.Home, onDock = onDock) { size ->
-        val compact = size.compact
+    MediaShell(selected = DockPlace.Home, onDock = onDock) { shell ->
+        val compact = shell.compact
         ScreenTitle(R.drawable.ic_nav_arrow, "NAVIGATION", compact = compact)
         Spacer(Modifier.height(if (compact) 6.dp else 12.dp))
         val shape = RoundedCornerShape(18.dp)

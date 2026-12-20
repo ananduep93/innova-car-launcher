@@ -61,8 +61,8 @@ fun LibraryScreen(
     onDock: (DockPlace) -> Unit,
 ) {
     val theme = LocalAppTheme.current
-    MediaShell(selected = DockPlace.Library, onDock = onDock) { size ->
-        val compact = size.compact
+    MediaShell(selected = DockPlace.Library, onDock = onDock) { shell ->
+        val compact = shell.compact
         ScreenTitle(R.drawable.ic_library, "MUSIC LIBRARY", compact = compact)
         Spacer(Modifier.height(if (compact) 6.dp else 12.dp))
         GlowPanel(Modifier.weight(1f).fillMaxWidth(), corner = 18.dp) {

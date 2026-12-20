@@ -61,8 +61,8 @@ fun PhoneScreen(
 ) {
     val theme = LocalAppTheme.current
     var number by rememberSaveable { mutableStateOf("") }
-    MediaShell(selected = DockPlace.Home, onDock = onDock) { size ->
-        val compact = size.compact
+    MediaShell(selected = DockPlace.Home, onDock = onDock) { shell ->
+        val compact = shell.compact
         ScreenTitle(R.drawable.ic_tile_phone, "PHONE", compact = compact)
         Spacer(Modifier.height(if (compact) 6.dp else 12.dp))
         Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (compact) 12.dp else 28.dp)) {
