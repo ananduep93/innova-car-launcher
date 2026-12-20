@@ -25,8 +25,9 @@ android {
         // refused with "There was a problem parsing the package" (0.5.0 had minSdk 30).
         minSdk = 26
         targetSdk = 34
-        versionCode = 12
-        versionName = "0.8.0"
+        versionCode = 13
+        versionName = "0.8.1"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // Head units are ARM. Leaving out x86 makes the APK smaller and avoids shipping code the
         // unit can never run.
@@ -111,4 +112,9 @@ dependencies {
     testImplementation(libs.robolectric)
     testImplementation(libs.roborazzi)
     testImplementation(libs.roborazzi.compose)
+
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.test.runner)
 }

@@ -94,8 +94,10 @@ fun TopBar(
             .height(height),
     ) {
         TopBarAccents(Modifier.matchParentSize())
+        // Keep the mark and the clock clear of the glowing frame line, which bends up at both ends
+        // and is raised on the right.
         Row(
-            modifier = Modifier.align(Alignment.CenterStart),
+            modifier = Modifier.align(Alignment.CenterStart).padding(start = 20.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (showWordmark) {
@@ -163,7 +165,7 @@ fun TopBar(
             }
         }
         Row(
-            modifier = Modifier.align(Alignment.CenterEnd),
+            modifier = Modifier.align(Alignment.CenterEnd).padding(end = 36.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val iconSize = (height.value * 0.36f).coerceIn(20f, 30f).dp
@@ -351,7 +353,7 @@ private fun Clock(height: Dp, onLongPress: (() -> Unit)?, updateBadge: Boolean =
         Text(
             text = timeFormat.format(date),
             color = theme.textPrimary,
-            fontSize = (height.value * 0.5f).coerceIn(26f, 44f).sp,
+            fontSize = (height.value * 0.46f).coerceIn(22f, 40f).sp,
             fontWeight = FontWeight.Bold,
             lineHeight = (height.value * 0.52f).coerceIn(28f, 46f).sp,
         )

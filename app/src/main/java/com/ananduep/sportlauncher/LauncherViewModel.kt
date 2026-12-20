@@ -122,8 +122,10 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Called after the permission prompt closes: reads the answer and loads the songs if allowed. */
     fun musicPermissionChanged() {
-        _musicPermission.value = MusicLibrary.hasPermission(getApplication())
-        if (_musicPermission.value) loadSongs()
+        val was = _musicPermission.value
+        val now = MusicLibrary.hasPermission(getApplication())
+        _musicPermission.value = now
+        if (now && !was) loadSongs()
     }
 
     fun loadSongs() {

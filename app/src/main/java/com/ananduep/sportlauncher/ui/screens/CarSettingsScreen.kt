@@ -87,7 +87,7 @@ fun CarSettingsScreen(sections: List<SettingsSection>, onDock: (DockPlace) -> Un
                         ) {
                             Icon(painterResource(s.icon), contentDescription = null, tint = if (on) theme.accent else theme.textPrimary, modifier = Modifier.size(if (compact) 20.dp else 28.dp))
                             Spacer(Modifier.width(14.dp))
-                            Text(s.name, color = if (on) theme.accent else theme.textPrimary, fontSize = if (compact) 15.sp else 22.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal)
+                            Text(s.name, color = if (on) theme.accent else theme.textPrimary, fontSize = if (compact) 15.sp else 22.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }

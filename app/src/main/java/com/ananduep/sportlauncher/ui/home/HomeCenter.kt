@@ -73,7 +73,8 @@ fun HomeCenter(
     val date = Date(now)
 
     BoxWithConstraints(modifier) {
-        val clockSize = (maxHeight.value * 0.33f).coerceIn(44f, 140f)
+        // Fits the height and the width, so the time never wraps onto two lines on narrow screens.
+        val clockSize = minOf(maxHeight.value * 0.33f, maxWidth.value * 0.29f).coerceIn(32f, 140f)
         val mw = maxWidth
         val mh = maxHeight
         Column(
@@ -96,6 +97,8 @@ fun HomeCenter(
                     fontSize = clockSize.sp,
                     fontWeight = FontWeight.Normal,
                     lineHeight = (clockSize * 1.05f).sp,
+                    maxLines = 1,
+                    softWrap = false,
                 )
                 if (!is24h) {
                     Text(
@@ -103,6 +106,8 @@ fun HomeCenter(
                         color = theme.textPrimary,
                         fontSize = (clockSize * 0.22f).sp,
                         fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        softWrap = false,
                         modifier = Modifier.padding(start = 8.dp, bottom = (clockSize * 0.16f).dp),
                     )
                 }
@@ -121,6 +126,8 @@ fun HomeCenter(
                 dateFormat.format(date),
                 color = theme.textPrimary,
                 fontSize = if (compact) 15.sp else 24.sp,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             )
             Spacer(Modifier.height(if (compact) 8.dp else 16.dp))
             Box(

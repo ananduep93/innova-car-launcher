@@ -67,6 +67,9 @@ fun SettingsScreen(
     hideSystemBars: Boolean,
     onHideSystemBars: (Boolean) -> Unit,
     onBack: () -> Unit,
+    /** Shows each app's package name in the Apps list (to find the right app for a shortcut). */
+    showPackageNames: Boolean = false,
+    onShowPackageNames: (Boolean) -> Unit = {},
 ) {
     val theme = LocalAppTheme.current
     val context = LocalContext.current
@@ -92,6 +95,12 @@ fun SettingsScreen(
                 SettingsButton("Open the car's original home", { HomeRole.openStockHome(context) })
                 Note("Switch back to the original home for good: open the Home app setting and pick the stock Launcher.")
                 SettingsButton("Choose the Home app", { HomeRole.openHomeSettings(context) })
+                Note("Show each app's package name under its icon in Apps (helps pick the right app for a shortcut).")
+                ChoiceRow(
+                    options = listOf(false to "Off", true to "On"),
+                    selected = showPackageNames,
+                    onSelect = onShowPackageNames,
+                )
                 if (homeDiagnostics.isNotBlank()) {
                     Text(homeDiagnostics, color = theme.textSecondary, fontSize = 13.sp)
                 }
