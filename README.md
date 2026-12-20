@@ -8,7 +8,26 @@ permissions, and the stock home screen stays installed, so you can switch back a
 
 See [PLAN.md](PLAN.md) for the full plan. All six phases are built.
 
-## What it does (0.7.0)
+## What it does (0.8.0)
+
+- **New screens** (0.8.0), all in the same blue glow style with a dock (Home, Library, Music, Queue,
+  Sound, Settings):
+  - **Now Playing**: cover, title, seek bar, like, queue and a volume bar (needs Notification access).
+  - **Phone**: a dial pad that hands the number to the car's phone app. Recent calls and contacts stay
+    in the car's own phone app (a launcher can't read them without asking for call-log access).
+  - **Sound**: a 5-band equalizer with Bass, Flat and Rock presets, using Android's system equalizer.
+    Many head units send the sound through their own processor, so the sliders may change nothing:
+    the "Car's sound settings" button opens the car's own Sound app.
+  - **Settings**: Wi-Fi, Bluetooth, Display, Look, Equalizer, Location, apps and About. Since Android 10
+    a launcher can't switch Wi-Fi or Bluetooth itself, so each row shows the state and opens the
+    car's own page.
+  - **Music library**: songs stored on the unit (asks for Music and audio / Files the first time), each
+    played by the car's music app.
+  - **Navigation**: a dark map of where the car is, from OpenStreetMap, with zoom and "Open Google
+    Maps". No turn-by-turn directions; those stay in the maps app.
+  - **Apps**: the app grid in the new style. **CarPlay** and **FM Radio** open the car's own apps.
+- **Bigger dials** (0.8.0): the speed and volume dials fill the full height along the screen edges,
+  like the design picture.
 
 - **New home screen** (0.7.0): speed dial on the left, big clock, date and weather in the middle,
   the car's volume on the right, a Navigation bar and a Music bar, and a dock of shortcuts.
@@ -56,7 +75,9 @@ See [PLAN.md](PLAN.md) for the full plan. All six phases are built.
 - **BACK** on the home screen does nothing, like a normal home screen. **HOME** closes any open screen.
 
 No analytics, no accounts, no Toyota logos or trademarked artwork. The internet permission is used only
-to read this repository's public releases and to get the weather from Open-Meteo.
+to read this repository's public releases, to get the weather from Open-Meteo, and for the map
+pictures on the Navigation screen: those come from OpenStreetMap's tile servers, which therefore see
+roughly where the car is while that screen is open.
 
 ## Updating
 

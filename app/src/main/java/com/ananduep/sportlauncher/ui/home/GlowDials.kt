@@ -119,7 +119,7 @@ private fun pointOn(cx: Float, cy: Float, rx: Float, ry: Float, degrees: Float):
  * (the dial never gets wider than the picture's proportions); everything is mirrored on the right.
  */
 private class DialShape(val w: Float, val h: Float, val left: Boolean) {
-    val s = min(w, h * 1.08f)
+    val s = min(w, h * 1.4f)
     fun x(f: Float) = if (left) s * f else w - s * f
     fun a(deg: Float) = if (left) deg else 180f - deg
 
@@ -283,7 +283,7 @@ fun SpeedDial(
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val mw = maxWidth
             val mh = maxHeight
-            val s = min(mw.value, mh.value * 1.08f)
+            val s = min(mw.value, mh.value * 1.4f)
             val labelSp = (mh.value * 0.068f).coerceIn(12f, 30f)
             Canvas(Modifier.fillMaxSize()) {
                 val d = DialShape(size.width, size.height, left = true)
@@ -374,7 +374,7 @@ fun VolumeDial(
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val mw = maxWidth
             val mh = maxHeight
-            val s = min(mw.value, mh.value * 1.08f)
+            val s = min(mw.value, mh.value * 1.4f)
             Canvas(Modifier.fillMaxSize()) {
                 val d = DialShape(size.width, size.height, left = false)
                 dialBody(theme, d, fraction, theme.accent, ticks = 10, majorEvery = 5, majorLen = d.s * 0.07f)
