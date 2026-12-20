@@ -73,7 +73,7 @@ fun HomeCenter(
     val date = Date(now)
 
     BoxWithConstraints(modifier) {
-        val clockSize = (maxHeight.value * 0.27f).coerceIn(40f, 120f)
+        val clockSize = (maxHeight.value * 0.33f).coerceIn(44f, 140f)
         val mw = maxWidth
         val mh = maxHeight
         Column(

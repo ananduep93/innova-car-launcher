@@ -150,6 +150,42 @@ private fun DrawScope.glowArc(
     }
 }
 
+/**
+ * The open curved frame around a dial, as in the design picture: a glowing half-circle on the outer
+ * side, a top edge that runs in and slopes down at its end, and a straight bottom edge.
+ * [leftSide] true for the speed dial (curve on the left), false for the volume dial (mirrored).
+ */
+private fun DrawScope.dialFrame(theme: AppTheme, cx: Float, cy: Float, radius: Float, leftSide: Boolean) {
+    val w = size.width
+    val top = cy - radius
+    val bottom = cy + radius
+    val slope = radius * 0.32f
+    val path = androidx.compose.ui.graphics.Path().apply {
+        if (leftSide) {
+            moveTo(w * 0.97f, bottom)
+            lineTo(cx, bottom)
+            arcTo(androidx.compose.ui.geometry.Rect(cx - radius, top, cx + radius, bottom), 90f, 180f, false)
+            lineTo(w * 0.80f, top)
+            lineTo(w * 0.80f + slope * 0.55f, top + slope * 0.55f)
+        } else {
+            moveTo(w * 0.03f, bottom)
+            lineTo(cx, bottom)
+            arcTo(androidx.compose.ui.geometry.Rect(cx - radius, top, cx + radius, bottom), 90f, -180f, false)
+            lineTo(w * 0.20f, top)
+            lineTo(w * 0.20f - slope * 0.55f, top + slope * 0.55f)
+        }
+    }
+    val brush = Brush.horizontalGradient(
+        if (leftSide) listOf(theme.accent, theme.accent, theme.accent.copy(alpha = 0.25f))
+        else listOf(theme.accent.copy(alpha = 0.25f), theme.accent, theme.accent),
+    )
+    if (theme.glowAlpha > 0f) {
+        drawPath(path, brush, alpha = 0.12f * theme.glowAlpha, style = Stroke(22.dp.toPx(), cap = StrokeCap.Round))
+        drawPath(path, brush, alpha = 0.25f * theme.glowAlpha, style = Stroke(9.dp.toPx(), cap = StrokeCap.Round))
+    }
+    drawPath(path, brush, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round))
+}
+
 private fun DrawScope.labelAt(measurer: TextMeasurer, text: String, center: Offset, style: TextStyle) {
     val layout = measurer.measure(text, style)
     drawText(layout, topLeft = Offset(center.x - layout.size.width / 2f, center.y - layout.size.height / 2f))
@@ -177,7 +213,7 @@ fun SpeedDial(
     val target = ((speed ?: 0).coerceIn(0, maxValue)).toFloat() / maxValue
     val fraction by animateFloatAsState(target, tween(300), label = "speed")
     val color = if (warning) WarnAmber else theme.accent
-    GlowPanel(
+    Box(
         modifier
             .then(
                 if (onClick != null) {
@@ -200,9 +236,11 @@ fun SpeedDial(
             val mh = maxHeight
             val labelSize = if (compact) 13.sp else 18.sp
             Canvas(Modifier.fillMaxSize()) {
-                val r = min(h * 0.44f, w * 0.62f)
-                val cx = w * 0.08f + r
+                val frame = min(h * 0.47f, w * 0.6f)
+                val r = frame - 20.dp.toPx()
+                val cx = frame + 12.dp.toPx()
                 val cy = h * 0.5f
+                dialFrame(theme, cx, cy, frame, leftSide = true)
                 val start = 105f
                 val sweep = 165f
                 glowArc(theme, cx, cy, r, start, sweep, start, sweep * fraction, color, ticks = 40, majorEvery = 8)
@@ -276,16 +314,18 @@ fun VolumeDial(
 ) {
     val theme = LocalAppTheme.current
     val fraction by animateFloatAsState(volume.percent / 100f, tween(200), label = "volume")
-    GlowPanel(modifier.semantics { contentDescription = "Volume ${volume.percent} percent" }) {
+    Box(modifier.semantics { contentDescription = "Volume ${volume.percent} percent" }) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val w = constraints.maxWidth.toFloat()
             val h = constraints.maxHeight.toFloat()
             val mw = maxWidth
             val mh = maxHeight
             Canvas(Modifier.fillMaxSize()) {
-                val r = min(h * 0.44f, w * 0.62f)
-                val cx = w - w * 0.08f - r
+                val frame = min(h * 0.47f, w * 0.6f)
+                val r = frame - 20.dp.toPx()
+                val cx = w - frame - 12.dp.toPx()
                 val cy = h * 0.5f
+                dialFrame(theme, cx, cy, frame, leftSide = false)
                 val start = 270f
                 val sweep = 165f
                 val lit = sweep * fraction

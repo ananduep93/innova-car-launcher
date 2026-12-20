@@ -227,6 +227,10 @@ private fun SlashMarks(modifier: Modifier) {
 @Composable
 private fun TopBarAccents(modifier: Modifier) {
     val theme = LocalAppTheme.current
+    if (!theme.showAccentLines) {
+        FrameLine(modifier)
+        return
+    }
     Canvas(modifier) {
         val y = size.height - 1.dp.toPx()
         drawLine(
@@ -247,6 +251,38 @@ private fun TopBarAccents(modifier: Modifier) {
             brush = Brush.verticalGradient(listOf(theme.accent.copy(alpha = 0.05f), theme.accent.copy(alpha = 0.7f))),
             style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round),
         )
+    }
+}
+
+/**
+ * Blue glow and Classic: a glowing frame line along the bottom of the bar that bends up at both ends,
+ * as in the design picture. Drawn once.
+ */
+@Composable
+private fun FrameLine(modifier: Modifier) {
+    val theme = LocalAppTheme.current
+    Canvas(modifier) {
+        val w = size.width
+        val y = size.height - 2.dp.toPx()
+        val bend = 28.dp.toPx()
+        val path = Path().apply {
+            moveTo(0f, size.height * 0.35f)
+            quadraticTo(bend * 0.3f, y, bend * 1.6f, y)
+            lineTo(w * 0.68f, y)
+            lineTo(w * 0.7f + bend * 0.4f, y - 8.dp.toPx())
+            lineTo(w - bend * 1.6f, y - 8.dp.toPx())
+            quadraticTo(w - bend * 0.3f, y - 8.dp.toPx(), w, size.height * 0.3f)
+        }
+        val brush = Brush.horizontalGradient(
+            listOf(theme.accent.copy(alpha = 0.35f), theme.accent, theme.accent, theme.accent.copy(alpha = 0.35f)),
+        )
+        if (theme.glowAlpha > 0f) {
+            drawPath(
+                path, brush, alpha = 0.22f * theme.glowAlpha,
+                style = androidx.compose.ui.graphics.drawscope.Stroke(10.dp.toPx(), cap = StrokeCap.Round),
+            )
+        }
+        drawPath(path, brush, style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx(), cap = StrokeCap.Round))
     }
 }
 
