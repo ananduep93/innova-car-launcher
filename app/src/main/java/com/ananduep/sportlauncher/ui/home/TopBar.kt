@@ -98,7 +98,9 @@ fun TopBar(
                 fontStyle = if (theme.wordmarkItalic) FontStyle.Italic else FontStyle.Normal,
                 letterSpacing = 3.sp,
             )
-            SlashMarks(Modifier.padding(start = 10.dp).height(height * 0.42f).width(height * 0.55f))
+            if (theme.showAccentLines) {
+                SlashMarks(Modifier.padding(start = 10.dp).height(height * 0.42f).width(height * 0.55f))
+            }
         }
         if (centerLabel != null) {
             Column(

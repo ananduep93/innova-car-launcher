@@ -22,6 +22,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.ananduep.sportlauncher.data.NightDim
+import com.ananduep.sportlauncher.ui.theme.AllThemes
+import com.ananduep.sportlauncher.ui.theme.AppTheme
 import com.ananduep.sportlauncher.update.UpdateManager
 import com.ananduep.sportlauncher.update.UpdateState
 import androidx.compose.ui.Alignment
@@ -54,6 +57,12 @@ fun SettingsScreen(
     onSpeedUnit: (SpeedUnit) -> Unit,
     gaugeMax: Int,
     onGaugeMax: (Int) -> Unit,
+    selectedTheme: AppTheme,
+    onTheme: (AppTheme) -> Unit,
+    nightDim: NightDim,
+    onNightDim: (NightDim) -> Unit,
+    hideSystemBars: Boolean,
+    onHideSystemBars: (Boolean) -> Unit,
     onBack: () -> Unit,
 ) {
     val theme = LocalAppTheme.current
@@ -81,6 +90,26 @@ fun SettingsScreen(
                 if (homeDiagnostics.isNotBlank()) {
                     Text(homeDiagnostics, color = theme.textSecondary, fontSize = 13.sp)
                 }
+
+                SectionTitle("Look")
+                Note("Theme: Sport red (carbon and red) or Classic black (clean black and silver, factory style).")
+                ChoiceRow(
+                    options = AllThemes.map { it to it.name },
+                    selected = selectedTheme,
+                    onSelect = onTheme,
+                )
+                Note("Night dimming darkens the launcher's own screens. Other apps keep their brightness.")
+                ChoiceRow(
+                    options = NightDim.entries.map { it to it.label },
+                    selected = nightDim,
+                    onSelect = onNightDim,
+                )
+                Note("Hide system bars on the launcher's screens. Many units ignore this; swipe from the edge to show them.")
+                ChoiceRow(
+                    options = listOf(false to "Off", true to "On"),
+                    selected = hideSystemBars,
+                    onSelect = onHideSystemBars,
+                )
 
                 SectionTitle("Speed gauge")
                 Note("Location: ${location.status}")

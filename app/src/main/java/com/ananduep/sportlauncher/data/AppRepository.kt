@@ -17,12 +17,14 @@ data class AppEntry(
     val packageName: String,
     val activityName: String,
     val icon: ImageBitmap?,
+    /** ApplicationInfo.category (audio, video, image...), or -1 when the app declares none. */
+    val category: Int = -1,
 ) {
     val key: String get() = "$packageName/$activityName"
 }
 
 /** Raw entry without an icon, cheap to build. */
-private data class RawApp(val label: String, val packageName: String, val activityName: String)
+private data class RawApp(val label: String, val packageName: String, val activityName: String, val category: Int = -1)
 
 class AppRepository(private val context: Context) {
 
@@ -40,6 +42,7 @@ class AppRepository(private val context: Context) {
                         label = it.loadLabel(pm).toString().trim().orEmpty().ifEmpty { it.activityInfo.packageName },
                         packageName = it.activityInfo.packageName,
                         activityName = it.activityInfo.name,
+                        category = it.activityInfo.applicationInfo?.category ?: -1,
                     )
                 }
                 .distinctBy { "${it.packageName}/${it.activityName}" }
@@ -60,7 +63,7 @@ class AppRepository(private val context: Context) {
             .map { raw ->
                 val key = "${raw.packageName}/${raw.activityName}"
                 val icon = iconCache[key] ?: loadIcon(raw, iconSizePx)?.also { iconCache[key] = it }
-                AppEntry(raw.label, raw.packageName, raw.activityName, icon)
+                AppEntry(raw.label, raw.packageName, raw.activityName, icon, raw.category)
             }
     }
 

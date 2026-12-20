@@ -14,6 +14,8 @@ import androidx.compose.ui.graphics.Color
  */
 @Immutable
 data class AppTheme(
+    /** Saved in settings. Never change a theme's key once released. */
+    val key: String,
     val name: String,
     val background: Color,
     /** Lighter weave colour for the carbon texture. Set equal to [background] for a plain background. */
@@ -33,9 +35,14 @@ data class AppTheme(
     val glowAlphaPressed: Float,
     val wordmark: String,
     val wordmarkItalic: Boolean,
+    /** Angled accent slashes after the wordmark and light streaks in the home screen corners. */
+    val showAccentLines: Boolean,
+    /** Dark tint behind the placeholder album art. */
+    val artBackdrop: Color,
 )
 
 val SportRedTheme = AppTheme(
+    key = "sport_red",
     name = "Sport red",
     background = Color(0xFF0B0B0D),
     backgroundWeave = Color(0xFF141418),
@@ -53,7 +60,42 @@ val SportRedTheme = AppTheme(
     glowAlphaPressed = 0.9f,
     wordmark = "SPORT",
     wordmarkItalic = true,
+    showAccentLines = true,
+    artBackdrop = Color(0xFF2A0D0F),
 )
+
+/**
+ * Classic black (PLAN.md 3 and 4.2): a clean factory-style look inspired by the new Fortuner's
+ * touchscreen. Plain black (no carbon weave), white and silver, no glow or accent streaks.
+ * Original wording only: no Toyota names or logos.
+ */
+val ClassicBlackTheme = AppTheme(
+    key = "classic_black",
+    name = "Classic black",
+    background = Color(0xFF050506),
+    backgroundWeave = Color(0xFF050506),
+    card = Color(0xFF131417),
+    cardPressed = Color(0xFF1D1F24),
+    cardBorder = Color(0xFF2B2E34),
+    accent = Color(0xFFE3E6EA),
+    accentDim = Color(0xFF3A3E45),
+    textPrimary = Color(0xFFFFFFFF),
+    textSecondary = Color(0xFFA7ACB4),
+    gaugeRing = Color(0xFF16171A),
+    gaugeTrack = Color(0xFF26282D),
+    gaugeTick = Color(0xFF7D828A),
+    glowAlpha = 0f,
+    glowAlphaPressed = 0.2f,
+    wordmark = "CLASSIC",
+    wordmarkItalic = false,
+    showAccentLines = false,
+    artBackdrop = Color(0xFF1A1C20),
+)
+
+/** Every theme, in the order Settings shows them. */
+val AllThemes: List<AppTheme> = listOf(SportRedTheme, ClassicBlackTheme)
+
+fun themeByKey(key: String?): AppTheme = AllThemes.firstOrNull { it.key == key } ?: SportRedTheme
 
 val LocalAppTheme = staticCompositionLocalOf { SportRedTheme }
 

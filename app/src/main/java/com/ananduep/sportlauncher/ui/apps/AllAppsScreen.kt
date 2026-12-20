@@ -2,8 +2,10 @@ package com.ananduep.sportlauncher.ui.apps
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -33,7 +35,12 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,6 +54,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ananduep.sportlauncher.R
 import com.ananduep.sportlauncher.data.AppEntry
+import com.ananduep.sportlauncher.data.AppGroups
+import com.ananduep.sportlauncher.data.AppTab
+import com.ananduep.sportlauncher.data.TileConfig
 import com.ananduep.sportlauncher.ui.common.SubScreen
 import com.ananduep.sportlauncher.ui.home.MinTouch
 import com.ananduep.sportlauncher.ui.home.PressableSurface
@@ -64,8 +74,15 @@ fun AllAppsScreen(
     onDebugChange: (Boolean) -> Unit,
     onAppClick: (AppEntry) -> Unit,
     onBack: () -> Unit,
+    tiles: List<TileConfig> = emptyList(),
+    onPutOnTile: (tileId: String, app: AppEntry) -> Unit = { _, _ -> },
+    onAppInfo: (AppEntry) -> Unit = {},
 ) {
     val theme = LocalAppTheme.current
+    var tabName by rememberSaveable { mutableStateOf(AppTab.CAR.name) }
+    val tab = AppTab.valueOf(tabName)
+    val shown = remember(apps, tab) { AppGroups.filter(apps, tab) }
+    var menuFor by remember { mutableStateOf<AppEntry?>(null) }
     SubScreen(
         title = if (loaded) "All apps (${apps.size})" else "All apps",
         backLabel = "Home",
@@ -96,13 +113,19 @@ fun AllAppsScreen(
             }
         },
     ) { size ->
+        AppTabs(selected = tab, counts = AppTab.entries.associateWith { AppGroups.filter(apps, it).size }, onSelect = { tabName = it.name })
+        Spacer(Modifier.height(size.metrics.gap))
         if (!loaded) {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Text("Loading apps…", color = theme.textSecondary, fontSize = 18.sp)
             }
-        } else if (apps.isEmpty()) {
+        } else if (shown.isEmpty()) {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Text("No apps found", color = theme.textSecondary, fontSize = 18.sp)
+                Text(
+                    if (apps.isEmpty()) "No apps found" else "No ${tab.title} apps found. Try the All tab.",
+                    color = theme.textSecondary,
+                    fontSize = 18.sp,
+                )
             }
         } else {
             LazyVerticalGrid(
@@ -114,11 +137,123 @@ fun AllAppsScreen(
                 horizontalArrangement = Arrangement.spacedBy(size.metrics.gap),
                 verticalArrangement = Arrangement.spacedBy(size.metrics.gap),
             ) {
-                items(apps, key = { it.key }) { app ->
-                    AppCell(app = app, showPackage = debugPackages, onClick = { onAppClick(app) })
+                items(shown, key = { it.key }) { app ->
+                    AppCell(
+                        app = app,
+                        showPackage = debugPackages,
+                        onClick = { onAppClick(app) },
+                        onLongClick = { menuFor = app },
+                    )
                 }
             }
         }
+    }
+
+    menuFor?.let { app ->
+        AppMenuDialog(
+            app = app,
+            tiles = tiles,
+            onPutOnTile = { tileId ->
+                menuFor = null
+                onPutOnTile(tileId, app)
+            },
+            onAppInfo = {
+                menuFor = null
+                onAppInfo(app)
+            },
+            onDismiss = { menuFor = null },
+        )
+    }
+}
+
+/** Car / Media / All, as big tabs a driver can hit (PLAN.md 4.4). */
+@Composable
+private fun AppTabs(selected: AppTab, counts: Map<AppTab, Int>, onSelect: (AppTab) -> Unit) {
+    val theme = LocalAppTheme.current
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        AppTab.entries.forEach { tab ->
+            val on = tab == selected
+            PressableSurface(
+                shape = RoundedCornerShape(16.dp),
+                onClick = { onSelect(tab) },
+                label = "${tab.title} apps",
+                modifier = Modifier.height(MinTouch).widthIn(min = 150.dp),
+                borderColor = if (on) theme.accent else theme.cardBorder,
+            ) {
+                Text(
+                    "${tab.title} (${counts[tab] ?: 0})",
+                    color = if (on) theme.accent else theme.textPrimary,
+                    fontSize = 19.sp,
+                    fontWeight = if (on) FontWeight.Bold else FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 18.dp),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Long-press menu for an app: put it on a home tile, or open Android's App info page.
+ * Two steps (menu, then which tile), every button at least [MinTouch] high.
+ */
+@Composable
+private fun AppMenuDialog(
+    app: AppEntry,
+    tiles: List<TileConfig>,
+    onPutOnTile: (String) -> Unit,
+    onAppInfo: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val theme = LocalAppTheme.current
+    var pickingTile by remember { mutableStateOf(false) }
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            Modifier
+                .widthIn(min = 420.dp, max = 560.dp)
+                .clip(RoundedCornerShape(24.dp))
+                .background(theme.card)
+                .border(1.dp, theme.cardBorder, RoundedCornerShape(24.dp))
+                .padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                if (pickingTile) "Put ${app.label} on which tile?" else app.label,
+                color = theme.textPrimary,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (pickingTile) {
+                tiles.forEach { tile ->
+                    MenuButton("${tile.label}", onClick = { onPutOnTile(tile.id) })
+                }
+                MenuButton("Back", onClick = { pickingTile = false }, quiet = true)
+            } else {
+                MenuButton("Put on home tile", onClick = { pickingTile = true })
+                MenuButton("App info", onClick = onAppInfo)
+                MenuButton("Cancel", onClick = onDismiss, quiet = true)
+            }
+        }
+    }
+}
+
+@Composable
+private fun MenuButton(label: String, onClick: () -> Unit, quiet: Boolean = false) {
+    val theme = LocalAppTheme.current
+    PressableSurface(
+        shape = RoundedCornerShape(16.dp),
+        onClick = onClick,
+        label = label,
+        modifier = Modifier.fillMaxWidth().height(MinTouch),
+        borderColor = if (quiet) theme.cardBorder else theme.accent.copy(alpha = 0.6f),
+    ) {
+        Text(
+            label,
+            color = if (quiet) theme.textSecondary else theme.textPrimary,
+            fontSize = 19.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
     }
 }
 
@@ -128,8 +263,9 @@ fun AllAppsScreen(
  */
 fun appGridColumns(compact: Boolean): GridCells = if (compact) GridCells.Adaptive(104.dp) else GridCells.Fixed(6)
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun AppCell(app: AppEntry, showPackage: Boolean, onClick: () -> Unit) {
+internal fun AppCell(app: AppEntry, showPackage: Boolean, onClick: () -> Unit, onLongClick: (() -> Unit)? = null) {
     val theme = LocalAppTheme.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -137,11 +273,13 @@ internal fun AppCell(app: AppEntry, showPackage: Boolean, onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .clickable(
+            .combinedClickable(
                 interactionSource = interaction,
                 indication = null,
                 role = Role.Button,
                 onClickLabel = "Open ${app.label}",
+                onLongClick = onLongClick,
+                onLongClickLabel = if (onLongClick != null) "More options for ${app.label}" else null,
                 onClick = onClick,
             )
             .padding(vertical = 6.dp),

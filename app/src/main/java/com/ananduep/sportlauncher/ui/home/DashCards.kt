@@ -421,7 +421,7 @@ private fun WaveArt(modifier: Modifier) {
         modifier.drawWithCache {
             val w = size.width
             val h = size.height
-            val bg = Brush.linearGradient(listOf(Color(0xFF2A0D0F), Color(0xFF0E0E11)), Offset.Zero, Offset(w, h))
+            val bg = Brush.linearGradient(listOf(theme.artBackdrop, Color(0xFF0E0E11)), Offset.Zero, Offset(w, h))
             val waves = (0 until 9).map { i ->
                 val off = i * 0.035f
                 Path().apply {

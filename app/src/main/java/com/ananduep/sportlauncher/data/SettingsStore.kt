@@ -52,6 +52,21 @@ class SettingsStore(context: Context) {
     /** True once the location prompt was answered (Allow or Not now), so it never shows again by itself. */
     val locationPromptDone: Flow<Boolean> = prefs.map { it[LOCATION_PROMPT_DONE] ?: false }
 
+    /** Key of the chosen theme (see AppTheme.key); null = default (Sport red). */
+    val themeKey: Flow<String?> = prefs.map { it[THEME] }
+
+    /** Night dimming of the launcher's own screens. */
+    val nightDim: Flow<NightDim> = prefs.map { NightDim.fromKey(it[NIGHT_DIM]) }
+
+    /** Ask Android to hide the status and navigation bars on the launcher's screens (off by default). */
+    val hideSystemBars: Flow<Boolean> = prefs.map { it[HIDE_SYSTEM_BARS] ?: false }
+
+    suspend fun setThemeKey(key: String) = store.edit { it[THEME] = key }
+
+    suspend fun setNightDim(dim: NightDim) = store.edit { it[NIGHT_DIM] = dim.key }
+
+    suspend fun setHideSystemBars(on: Boolean) = store.edit { it[HIDE_SYSTEM_BARS] = on }
+
     suspend fun setSpeedUnit(unit: SpeedUnit) = store.edit { it[SPEED_UNIT] = unit.key }
 
     suspend fun setGaugeMax(max: Int) = store.edit { if (max in GAUGE_MAX_CHOICES) it[GAUGE_MAX] = max }
@@ -82,6 +97,9 @@ class SettingsStore(context: Context) {
         val SPEED_UNIT = stringPreferencesKey("speed_unit")
         val GAUGE_MAX = intPreferencesKey("gauge_max")
         val LOCATION_PROMPT_DONE = booleanPreferencesKey("location_prompt_done")
+        val THEME = stringPreferencesKey("theme")
+        val NIGHT_DIM = stringPreferencesKey("night_dim")
+        val HIDE_SYSTEM_BARS = booleanPreferencesKey("hide_system_bars")
         fun tileKey(id: String) = stringPreferencesKey("tile_$id")
 
         fun toJson(o: TileOverride): String = JSONObject().apply {
@@ -117,6 +135,17 @@ class SettingsStore(context: Context) {
 }
 
 val GAUGE_MAX_CHOICES = listOf(120, 180, 240)
+
+/** How much the launcher darkens its own screens at night. [alpha] is the black overlay's opacity. */
+enum class NightDim(val key: String, val label: String, val alpha: Float) {
+    OFF("off", "Off", 0f),
+    LOW("low", "Low", 0.25f),
+    HIGH("high", "High", 0.45f);
+
+    companion object {
+        fun fromKey(key: String?): NightDim = entries.firstOrNull { it.key == key } ?: OFF
+    }
+}
 
 enum class SpeedUnit(val key: String, val label: String, val perKmh: Double) {
     KMH("kmh", "KM/H", 1.0),

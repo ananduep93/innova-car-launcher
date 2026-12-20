@@ -14,8 +14,14 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.background
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.Color
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -23,6 +29,7 @@ import com.ananduep.sportlauncher.data.HomeRole
 import com.ananduep.sportlauncher.data.toast
 import com.ananduep.sportlauncher.media.MediaListenerService
 import com.ananduep.sportlauncher.ui.apps.AllAppsScreen
+import com.ananduep.sportlauncher.ui.audio.AudioScreen
 import com.ananduep.sportlauncher.ui.edit.EditShortcutsScreen
 import com.ananduep.sportlauncher.ui.home.HomeScreen
 import com.ananduep.sportlauncher.ui.home.LocationPrompt
@@ -136,7 +143,10 @@ class MainActivity : ComponentActivity() {
         )
         super.onCreate(savedInstanceState)
         setContent {
-            SportLauncherTheme {
+            val theme by vm.theme.collectAsStateWithLifecycle()
+            val hideBars by vm.hideSystemBars.collectAsStateWithLifecycle()
+            LaunchedEffect(hideBars) { applySystemBars(hideBars) }
+            SportLauncherTheme(theme = theme) {
                 LauncherApp(
                     vm,
                     onSetAsHome = ::requestHomeRole,
@@ -146,6 +156,25 @@ class MainActivity : ComponentActivity() {
                     onOpenNotificationAccess = ::openNotificationAccess,
                 )
             }
+        }
+    }
+
+    /**
+     * "Hide system bars" setting (PLAN.md 4.6): asks Android to hide the status and navigation bars
+     * on the launcher's screens; a swipe from the edge shows them for a moment. Many head-unit firmwares
+     * draw their side rail themselves and ignore this, which is harmless.
+     */
+    private fun applySystemBars(hide: Boolean) {
+        try {
+            val controller = WindowCompat.getInsetsController(window, window.decorView)
+            if (hide) {
+                controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                controller.hide(WindowInsetsCompat.Type.systemBars())
+            } else {
+                controller.show(WindowInsetsCompat.Type.systemBars())
+            }
+        } catch (_: Throwable) {
+            // Firmware refused: the bars simply stay.
         }
     }
 
@@ -207,6 +236,9 @@ private fun LauncherApp(
     val nowPlaying by vm.nowPlaying.state.collectAsStateWithLifecycle()
     val showMediaPrompt by vm.showMediaPrompt.collectAsStateWithLifecycle()
     val updateState by vm.updates.state.collectAsStateWithLifecycle()
+    val theme by vm.theme.collectAsStateWithLifecycle()
+    val nightDim by vm.nightDim.collectAsStateWithLifecycle()
+    val hideBars by vm.hideSystemBars.collectAsStateWithLifecycle()
 
     // BACK on the home screen does nothing; on other screens it returns home (from a tile being
     // edited, back to the list of tiles first).
@@ -247,7 +279,17 @@ private fun LauncherApp(
                 onAllApps = { vm.show(Screen.AllApps) },
                 onOpenSettings = { vm.show(Screen.Settings) },
                 updateAvailable = updateState is UpdateState.Available || updateState is UpdateState.NeedsPermission,
+                onAudio = { vm.show(Screen.Audio) },
             )
+
+            Screen.Audio -> {
+                val sources by vm.audioSources.collectAsStateWithLifecycle()
+                AudioScreen(
+                    sources = sources,
+                    onOpen = { vm.openAudioSource(context, it) },
+                    onBack = vm::goHome,
+                )
+            }
 
             Screen.AllApps -> AllAppsScreen(
                 apps = apps.apps,
@@ -256,6 +298,9 @@ private fun LauncherApp(
                 onDebugChange = vm::setDebugPackages,
                 onAppClick = { vm.openApp(context, it) },
                 onBack = vm::goHome,
+                tiles = tiles,
+                onPutOnTile = { tileId, app -> vm.putAppOnTile(context, tileId, app) },
+                onAppInfo = { vm.openAppInfo(context, it) },
             )
 
             Screen.Settings -> {
@@ -292,6 +337,12 @@ private fun LauncherApp(
                     onSpeedUnit = vm::setSpeedUnit,
                     gaugeMax = gaugeMax,
                     onGaugeMax = vm::setGaugeMax,
+                    selectedTheme = theme,
+                    onTheme = vm::setTheme,
+                    nightDim = nightDim,
+                    onNightDim = vm::setNightDim,
+                    hideSystemBars = hideBars,
+                    onHideSystemBars = vm::setHideSystemBars,
                     onBack = vm::goHome,
                 )
             }
@@ -330,6 +381,12 @@ private fun LauncherApp(
         ) {
             // Asked once only. After "Not now" the gauge's "Tap to allow location" is the way back.
             LocationPrompt(onAllow = { onRequestLocation(false) }, onNotNow = vm::markLocationPromptDone)
+        }
+
+        // Night dimming (PLAN.md 4.6): a plain black layer over the launcher's own screens. It draws only,
+        // so taps go through to the screen underneath.
+        if (nightDim.alpha > 0f) {
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = nightDim.alpha)))
         }
     }
 }
