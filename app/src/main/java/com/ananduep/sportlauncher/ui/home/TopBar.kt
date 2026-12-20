@@ -353,7 +353,7 @@ private fun Clock(height: Dp, onLongPress: (() -> Unit)?, updateBadge: Boolean =
         Text(
             text = timeFormat.format(date),
             color = theme.textPrimary,
-            fontSize = (height.value * 0.5f).coerceIn(26f, 44f).sp,
+            fontSize = (height.value * 0.46f).coerceIn(22f, 40f).sp,
             fontWeight = FontWeight.Bold,
             lineHeight = (height.value * 0.52f).coerceIn(28f, 46f).sp,
         )

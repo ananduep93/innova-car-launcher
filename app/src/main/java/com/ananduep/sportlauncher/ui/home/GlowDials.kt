@@ -201,7 +201,7 @@ private fun DrawScope.dialBody(
     val lit = d.sweep * fraction.coerceIn(0f, 1f)
     if (lit > 0.5f) {
         val litStart = if (d.left) d.bottom else d.a(d.bottom) - lit
-        val thick = ring * 4f
+        val thick = min(ring * 4f, d.s * 0.032f).coerceAtLeast(ring * 2f)
         if (theme.glowAlpha > 0f) {
             drawArc(litColor.copy(alpha = 0.35f), litStart, lit, false, topLeft, arcSize, style = Stroke(thick * 2.2f, cap = StrokeCap.Round))
         }
@@ -418,7 +418,7 @@ fun VolumeDial(
             )
             if (volume.available && !volume.fixed) {
                 val button = (mh.value * 0.15f).coerceIn(44f, 84f).dp
-                val spread = (s * 0.13f).dp
+                val spread = maxOf((s * 0.13f).dp, button * 0.7f)
                 // A little left of the text centre, so + stays clear of the arc's bottom tick.
                 val bx = cx - (s * 0.03f).dp
                 Box(Modifier.fillMaxSize().centerAt(bx - spread, mh * 0.76f)) {

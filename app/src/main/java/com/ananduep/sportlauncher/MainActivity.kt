@@ -72,9 +72,7 @@ class MainActivity : ComponentActivity() {
 
     /** Music library permission (Library screen). */
     private val musicPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) {
-            vm.loadSongs()
-        } else if (!shouldShowRequestPermissionRationale(MusicLibrary.permission)) {
+        if (!granted && !shouldShowRequestPermissionRationale(MusicLibrary.permission)) {
             toast("Allow Music and audio (or Files) for Sport Launcher on this page")
             openAppPermissionPage()
         }
@@ -223,6 +221,7 @@ class MainActivity : ComponentActivity() {
         vm.checkDefaultHome(this)
         vm.speed.onPermissionChanged() // may have been changed in Android Settings meanwhile
         vm.nowPlaying.refresh() // Notification access may have just been switched on
+        vm.musicPermissionChanged() // the Library permission may have been allowed in Settings
         vm.volume.refresh() // the volume may have been changed in another app
         // Debug builds are signed with a different key than releases, so they cannot update to one.
         if (!BuildConfig.DEBUG) vm.updates.autoCheck()
@@ -528,6 +527,8 @@ private fun LauncherApp(
                     onNightDim = vm::setNightDim,
                     hideSystemBars = hideBars,
                     onHideSystemBars = vm::setHideSystemBars,
+                    showPackageNames = debug,
+                    onShowPackageNames = vm::setDebugPackages,
                     onBack = vm::goHome,
                 )
             }
