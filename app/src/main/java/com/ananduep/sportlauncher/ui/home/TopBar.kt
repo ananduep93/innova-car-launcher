@@ -78,6 +78,8 @@ fun TopBar(
     centerLabel: String? = "Home",
     updateBadge: Boolean = false,
     onStockHome: (() -> Unit)? = null,
+    /** False on the home screen, which shows its own big clock in the middle. */
+    showClock: Boolean = true,
 ) {
     val theme = LocalAppTheme.current
     val status = rememberConnectivity()
@@ -161,7 +163,7 @@ fun TopBar(
                 )
                 Spacer(Modifier.width(14.dp))
             }
-            if (status.bluetooth || status.wifi) {
+            if (showClock && (status.bluetooth || status.wifi)) {
                 Box(
                     Modifier
                         .width(1.dp)
@@ -170,7 +172,7 @@ fun TopBar(
                 )
                 Spacer(Modifier.width(14.dp))
             }
-            Clock(height = height, onLongPress = onClockLongPress, updateBadge = updateBadge)
+            if (showClock) Clock(height = height, onLongPress = onClockLongPress, updateBadge = updateBadge)
         }
     }
 }
@@ -377,7 +379,7 @@ private fun rememberConnectivity(): Connectivity {
  * user or network changes the time or time zone. Returns (time, refreshKey).
  */
 @Composable
-private fun rememberMinuteClock(): Pair<Long, Int> {
+internal fun rememberMinuteClock(): Pair<Long, Int> {
     val context = LocalContext.current
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var refreshKey by remember { mutableIntStateOf(0) }

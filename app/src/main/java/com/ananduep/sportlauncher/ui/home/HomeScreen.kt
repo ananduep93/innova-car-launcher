@@ -19,35 +19,29 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.ananduep.sportlauncher.R
+import com.ananduep.sportlauncher.audio.VolumeState
 import com.ananduep.sportlauncher.data.TileConfig
 import com.ananduep.sportlauncher.gps.GpsStatus
 import com.ananduep.sportlauncher.media.NowPlaying
 import com.ananduep.sportlauncher.ui.common.CarbonBackground
 import com.ananduep.sportlauncher.ui.common.CompactHeight
 import com.ananduep.sportlauncher.ui.theme.LocalAppTheme
+import com.ananduep.sportlauncher.weather.WeatherState
 
-/** Sizes derived from the area Android actually gives us (after system bars), not from 1280x720. */
-data class HomeMetrics(val topBar: Dp, val bottomBar: Dp, val padding: Dp, val gap: Dp)
-
-fun homeMetrics(width: Dp, height: Dp): HomeMetrics = HomeMetrics(
-    topBar = (height * 0.15f).coerceIn(64.dp, 104.dp),
-    bottomBar = (height * 0.13f).coerceIn(MinTouch, 92.dp),
-    padding = (width * 0.018f).coerceIn(12.dp, 28.dp),
-    gap = (height * 0.022f).coerceIn(10.dp, 18.dp),
-)
-
-/** Tiles shown as big cards; the rest go in the bottom row in this order. */
 private const val NAV_ID = "navigation"
 private const val MUSIC_ID = "music"
 private val ROW_ORDER = listOf("carplay", "radio", "phone", "sound")
 
 /**
- * Home: top bar, then three cards (speed gauge, Navigation, Music), then a row of shortcuts
- * (Apps, the other tiles, Settings). Long-press a card or shortcut to change that tile.
+ * Home (0.7.0 design): top bar with Car home, then the speed dial (left), big clock, date and
+ * weather (middle) and the volume dial (right); a Navigation bar and a Music bar; and the dock of
+ * shortcuts (Apps, Audio, the other tiles, Settings). Long-press a bar or shortcut to change it.
  */
 @Composable
 fun HomeScreen(
@@ -71,6 +65,10 @@ fun HomeScreen(
     onAudio: () -> Unit = {},
     speedWarning: Boolean = false,
     onStockHome: (() -> Unit)? = null,
+    weather: WeatherState = WeatherState(),
+    onWeatherClick: () -> Unit = {},
+    volume: VolumeState = VolumeState(),
+    onVolumeStep: (up: Boolean) -> Unit = {},
 ) {
     val nav = tiles.firstOrNull { it.id == NAV_ID }
     val music = tiles.firstOrNull { it.id == MUSIC_ID }
@@ -84,27 +82,28 @@ fun HomeScreen(
     }
 
     CarbonBackground(Modifier.fillMaxSize()) {
-        if (LocalAppTheme.current.showAccentLines) RedStreaks(Modifier.fillMaxSize())
         BoxWithConstraints(
             Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.safeDrawing),
         ) {
             val compact = maxHeight < CompactHeight
-            val topBar = if (compact) 48.dp else (maxHeight * 0.1f).coerceIn(56.dp, 84.dp)
-            val bottomRow = if (compact) 78.dp else (maxHeight * 0.21f).coerceIn(110.dp, 170.dp)
-            val pad = (maxWidth * 0.018f).coerceIn(10.dp, 26.dp)
-            val gap = if (compact) 8.dp else (maxHeight * 0.022f).coerceIn(10.dp, 18.dp)
+            val topBar = if (compact) 46.dp else (maxHeight * 0.095f).coerceIn(54.dp, 80.dp)
+            val bars = if (compact) 56.dp else (maxHeight * 0.13f).coerceIn(70.dp, 104.dp)
+            val dock = if (compact) 74.dp else (maxHeight * 0.18f).coerceIn(96.dp, 150.dp)
+            val pad = (maxWidth * 0.016f).coerceIn(8.dp, 24.dp)
+            val gap = if (compact) 6.dp else (maxHeight * 0.02f).coerceIn(8.dp, 16.dp)
+            val barInset = maxWidth * 0.1f
             Column(
                 Modifier
                     .fillMaxSize()
-                    .padding(horizontal = pad, vertical = gap * 0.6f),
+                    .padding(horizontal = pad, vertical = gap * 0.5f),
                 verticalArrangement = Arrangement.spacedBy(gap),
             ) {
                 TopBar(
                     height = topBar,
-                    onClockLongPress = onOpenSettings,
-                    updateBadge = updateAvailable,
+                    centerLabel = null,
+                    showClock = false,
                     onStockHome = onStockHome,
                 )
                 Row(
@@ -113,39 +112,56 @@ fun HomeScreen(
                         .fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(gap),
                 ) {
-                    DashCard(
-                        Modifier
-                            .weight(0.85f)
+                    SpeedDial(
+                        speed = speed,
+                        maxValue = gaugeMax,
+                        unitLabel = speedUnitLabel.lowercase(),
+                        status = gpsStatus,
+                        hint = gaugeHint,
+                        onClick = onGaugeClick,
+                        warning = speedWarning,
+                        compact = compact,
+                        modifier = Modifier
+                            .weight(1f)
                             .fillMaxHeight(),
-                        bottomGlow = true,
-                    ) {
-                        SpeedGauge(
-                            speed = speed,
-                            maxKmh = gaugeMax,
-                            unitLabel = speedUnitLabel.lowercase(),
-                            status = gpsStatus,
-                            hint = gaugeHint,
-                            onClick = onGaugeClick,
-                            compact = compact,
-                            warning = speedWarning,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(if (compact) 8.dp else 18.dp),
-                        )
-                    }
+                    )
+                    HomeCenter(
+                        weather = weather,
+                        onWeatherClick = onWeatherClick,
+                        onClockLongPress = onOpenSettings,
+                        updateBadge = updateAvailable,
+                        compact = compact,
+                        modifier = Modifier
+                            .weight(1.05f)
+                            .fillMaxHeight(),
+                    )
+                    VolumeDial(
+                        volume = volume,
+                        onStep = onVolumeStep,
+                        compact = compact,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
+                    )
+                }
+                Row(
+                    Modifier
+                        .height(bars)
+                        .fillMaxWidth()
+                        .padding(horizontal = barInset),
+                    horizontalArrangement = Arrangement.spacedBy(gap * 2),
+                ) {
                     if (nav != null) {
-                        NavigationCard(
+                        NavigationBar(
                             tile = nav,
                             onOpen = { onTileClick(nav) },
                             onLongPress = { onTileLongPress(nav) },
                             compact = compact,
-                            modifier = Modifier
-                                .weight(1.25f)
-                                .fillMaxHeight(),
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
                         )
                     }
                     if (music != null) {
-                        MusicCard(
+                        MusicBar(
                             tile = music,
                             nowPlaying = nowPlaying,
                             onOpen = onNowPlayingClick,
@@ -154,36 +170,52 @@ fun HomeScreen(
                             onPlayPause = onPlayPause,
                             onNext = onNext,
                             compact = compact,
-                            modifier = Modifier
-                                .weight(0.9f)
-                                .fillMaxHeight(),
+                            modifier = Modifier.weight(1.25f).fillMaxHeight(),
                         )
                     }
                 }
-                ShortcutRow(shortcuts, compact, Modifier.height(bottomRow))
+                Box(Modifier.height(dock).fillMaxWidth()) {
+                    DockGlow(Modifier.fillMaxSize())
+                    ShortcutRow(shortcuts, compact, Modifier.fillMaxSize().padding(top = 6.dp))
+                }
             }
         }
     }
 }
 
-/** Static red light streaks in the bottom corners, as in the design. Drawn once. */
+/** Glowing line over the dock that curves down at both ends, as in the design. Drawn once. */
 @Composable
-private fun RedStreaks(modifier: Modifier) {
+private fun DockGlow(modifier: Modifier) {
     val theme = LocalAppTheme.current
     Canvas(modifier) {
         val w = size.width
-        val h = size.height
-        val left = Brush.horizontalGradient(
-            listOf(Color.Transparent, theme.accent.copy(alpha = 0.8f), Color.Transparent),
-            startX = w * 0.06f,
-            endX = w * 0.42f,
+        val bend = 24.dp.toPx()
+        val path = Path().apply {
+            moveTo(0f, size.height * 0.45f)
+            quadraticTo(bend * 0.4f, 2.dp.toPx(), bend * 2f, 2.dp.toPx())
+            lineTo(w - bend * 2f, 2.dp.toPx())
+            quadraticTo(w - bend * 0.4f, 2.dp.toPx(), w, size.height * 0.45f)
+        }
+        val brush = Brush.horizontalGradient(listOf(theme.accent.copy(alpha = 0.2f), theme.accent, theme.accent.copy(alpha = 0.2f)))
+        if (theme.glowAlpha > 0f) {
+            drawPath(path, brush, alpha = 0.25f * theme.glowAlpha, style = Stroke(10.dp.toPx(), cap = StrokeCap.Round))
+        }
+        drawPath(path, brush, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
+        drawLine(
+            Brush.verticalGradient(listOf(theme.accent.copy(alpha = 0.10f * (theme.glowAlpha + 0.3f)), Color.Transparent)),
+            Offset(w / 2f, 0f),
+            Offset(w / 2f, size.height),
+            strokeWidth = w,
         )
-        drawLine(left, Offset(w * 0.06f, h - 3.dp.toPx()), Offset(w * 0.42f, h - 18.dp.toPx()), 4.dp.toPx(), cap = StrokeCap.Round)
-        val right = Brush.linearGradient(
-            listOf(Color.Transparent, theme.accent),
-            start = Offset(w * 0.9f, h),
-            end = Offset(w, h * 0.9f),
-        )
-        drawLine(right, Offset(w * 0.9f, h), Offset(w, h * 0.88f), 5.dp.toPx(), cap = StrokeCap.Round)
     }
 }
+
+/** Sizes derived from the area Android actually gives us (after system bars), not from 1280x720. */
+data class HomeMetrics(val topBar: Dp, val bottomBar: Dp, val padding: Dp, val gap: Dp)
+
+fun homeMetrics(width: Dp, height: Dp): HomeMetrics = HomeMetrics(
+    topBar = (height * 0.15f).coerceIn(64.dp, 104.dp),
+    bottomBar = (height * 0.13f).coerceIn(MinTouch, 92.dp),
+    padding = (width * 0.018f).coerceIn(12.dp, 28.dp),
+    gap = (height * 0.022f).coerceIn(10.dp, 18.dp),
+)

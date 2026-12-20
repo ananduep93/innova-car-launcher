@@ -97,7 +97,7 @@ fun SettingsScreen(
                 }
 
                 SectionTitle("Look")
-                Note("Theme: Sport red (carbon and red) or Classic black (clean black and silver, factory style).")
+                Note("Theme: Blue glow (the new design), Sport red (carbon and red) or Classic black (clean black and silver).")
                 ChoiceRow(
                     options = AllThemes.map { it to it.name },
                     selected = selectedTheme,
