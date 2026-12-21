@@ -61,7 +61,7 @@ fun carSettingsSections(
                 SettingsRowItem("Display", "Brightness and screen", R.drawable.ic_tile_video) {
                     context.openPage(Settings.ACTION_DISPLAY_SETTINGS)
                 },
-                SettingsRowItem("Logo", "Pick the picture at the top left", R.drawable.ic_tile_home) { onPickTopBarLogo() },
+                SettingsRowItem("Logo", "Toyota emblem at the top left, or another picture", R.drawable.ic_tile_home) { onPickTopBarLogo() },
                 SettingsRowItem("Look", "${theme.name} (tap for ${nextTheme.name})", R.drawable.ic_tile_star) {
                     vm.setTheme(nextTheme)
                 },

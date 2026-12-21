@@ -5,6 +5,8 @@ import com.ananduep.sportlauncher.data.LocalTopBarLogo
 import androidx.compose.ui.graphics.FilterQuality
 
 import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.res.imageResource
 
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -119,8 +121,8 @@ fun TopBar(
                     SlashMarks(Modifier.padding(start = 10.dp).height(height * 0.42f).width(height * 0.55f))
                 }
             }
-            // The logo the user picked in Settings (none until they pick one).
-            val logo = if (showWordmark) null else LocalTopBarLogo.current
+            // The Toyota emblem, or another picture the owner picked in Settings.
+            val logo = if (showWordmark) null else (LocalTopBarLogo.current ?: ImageBitmap.imageResource(R.drawable.toyota_logo))
             if (logo != null) {
                 val logoHeight = (height * 0.62f).coerceIn(28.dp, 56.dp)
                 Image(

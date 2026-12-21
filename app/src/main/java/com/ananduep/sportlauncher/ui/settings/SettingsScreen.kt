@@ -116,11 +116,12 @@ fun SettingsScreen(
                     onSelect = onTheme,
                 )
                 Note(
-                    "Logo at the top left: pick a picture on the unit (a PNG with a see-through background looks best, " +
-                        "for example from a USB stick). " + if (hasTopBarLogo) "A logo is set." else "No logo is set.",
+                    "Logo at the top left: the Toyota emblem is shown by itself. You can show another picture " +
+                        "instead (a PNG with a see-through background looks best). " +
+                        if (hasTopBarLogo) "Your own picture is shown now." else "The Toyota emblem is shown now.",
                 )
-                SettingsButton(if (hasTopBarLogo) "Change the logo" else "Pick a logo", onPickTopBarLogo)
-                if (hasTopBarLogo) SettingsButton("Remove the logo", onClearTopBarLogo)
+                SettingsButton(if (hasTopBarLogo) "Change the picture" else "Use another picture", onPickTopBarLogo)
+                if (hasTopBarLogo) SettingsButton("Back to the Toyota emblem", onClearTopBarLogo)
                 Note("Night dimming darkens the launcher's own screens. Other apps keep their brightness. " +
                     "\"Night only\" dims from 7 PM to 6 AM by the unit's clock.")
                 ChoiceRow(
