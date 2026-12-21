@@ -25,8 +25,8 @@ android {
         // refused with "There was a problem parsing the package" (0.5.0 had minSdk 30).
         minSdk = 26
         targetSdk = 34
-        versionCode = 14
-        versionName = "0.9.0"
+        versionCode = 15
+        versionName = "0.9.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // Head units are ARM. Leaving out x86 makes the APK smaller and avoids shipping code the

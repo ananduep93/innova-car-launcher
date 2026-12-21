@@ -70,6 +70,9 @@ fun SettingsScreen(
     /** Shows each app's package name in the Apps list (to find the right app for a shortcut). */
     showPackageNames: Boolean = false,
     onShowPackageNames: (Boolean) -> Unit = {},
+    hasTopBarLogo: Boolean = false,
+    onPickTopBarLogo: () -> Unit = {},
+    onClearTopBarLogo: () -> Unit = {},
 ) {
     val theme = LocalAppTheme.current
     val context = LocalContext.current
@@ -112,6 +115,12 @@ fun SettingsScreen(
                     selected = selectedTheme,
                     onSelect = onTheme,
                 )
+                Note(
+                    "Logo at the top left: pick a picture on the unit (a PNG with a see-through background looks best, " +
+                        "for example from a USB stick). " + if (hasTopBarLogo) "A logo is set." else "No logo is set.",
+                )
+                SettingsButton(if (hasTopBarLogo) "Change the logo" else "Pick a logo", onPickTopBarLogo)
+                if (hasTopBarLogo) SettingsButton("Remove the logo", onClearTopBarLogo)
                 Note("Night dimming darkens the launcher's own screens. Other apps keep their brightness. " +
                     "\"Night only\" dims from 7 PM to 6 AM by the unit's clock.")
                 ChoiceRow(

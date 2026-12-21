@@ -39,6 +39,7 @@ fun carSettingsSections(
     theme: AppTheme,
     locationOn: Boolean,
     openTile: (String) -> Boolean,
+    onPickTopBarLogo: () -> Unit = {},
 ): List<SettingsSection> {
     val wifi = wifiOn(context)
     val bt = bluetoothOn(context)
@@ -60,6 +61,7 @@ fun carSettingsSections(
                 SettingsRowItem("Display", "Brightness and screen", R.drawable.ic_tile_video) {
                     context.openPage(Settings.ACTION_DISPLAY_SETTINGS)
                 },
+                SettingsRowItem("Logo", "Pick the picture at the top left", R.drawable.ic_tile_home) { onPickTopBarLogo() },
                 SettingsRowItem("Look", "${theme.name} (tap for ${nextTheme.name})", R.drawable.ic_tile_star) {
                     vm.setTheme(nextTheme)
                 },

@@ -1,6 +1,9 @@
 package com.ananduep.sportlauncher
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.asImageBitmap
+import com.ananduep.sportlauncher.data.LocalTopBarLogo
 import com.ananduep.sportlauncher.audio.EqBand
 import com.ananduep.sportlauncher.audio.EqState
 import com.ananduep.sportlauncher.audio.VolumeState
@@ -51,11 +54,24 @@ class ScreenshotTest {
         "phone-2400x1080" to "w800dp-h360dp-land-xxhdpi",
     )
 
+    /**
+     * Stand-in for a logo the user picks (a plain magenta oval, so it is easy to find in the picture).
+     * The app ships no logo of its own.
+     */
+    private val testLogo by lazy {
+        val bmp = android.graphics.Bitmap.createBitmap(160, 100, android.graphics.Bitmap.Config.ARGB_8888)
+        val paint = android.graphics.Paint().apply { isAntiAlias = true; color = android.graphics.Color.MAGENTA }
+        android.graphics.Canvas(bmp).drawOval(4f, 4f, 156f, 96f, paint)
+        bmp.asImageBitmap()
+    }
+
     private fun shoot(name: String, content: @Composable () -> Unit) {
         for ((dir, qualifiers) in sizes) {
             RuntimeEnvironment.setQualifiers(qualifiers)
             captureRoboImage("build/screenshots/$dir/$name.png") {
-                SportLauncherTheme { content() }
+                SportLauncherTheme {
+                    CompositionLocalProvider(LocalTopBarLogo provides testLogo) { content() }
+                }
             }
         }
     }
