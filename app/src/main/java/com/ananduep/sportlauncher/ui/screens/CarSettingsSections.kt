@@ -69,6 +69,7 @@ fun carSettingsSections(
             "Audio", R.drawable.ic_tile_sound,
             listOf(
                 SettingsRowItem("Equalizer", "Bass, treble and presets", R.drawable.ic_tile_sound) { vm.show(Screen.Sound) },
+                SettingsRowItem("Audio sources", "FM, USB, Bluetooth, AUX and music apps", R.drawable.ic_tile_music) { vm.show(Screen.Audio) },
                 SettingsRowItem("Car sound settings", "The car's own sound app", R.drawable.ic_volume_up) {
                     if (!openTile("sound")) context.openPage(Settings.ACTION_SOUND_SETTINGS)
                 },
@@ -90,7 +91,7 @@ fun carSettingsSections(
             "Apps", R.drawable.ic_apps,
             listOf(
                 SettingsRowItem("All apps", "Every app on the unit", R.drawable.ic_apps) { vm.show(Screen.AllApps) },
-                SettingsRowItem("Car home", "The car's original home screen", R.drawable.ic_tile_home) { HomeRole.openStockHome(context) },
+                SettingsRowItem("Car's original home", "Open the home screen the car came with", R.drawable.ic_tile_home) { HomeRole.openStockHome(context) },
                 SettingsRowItem("Home app", "Choose which home screen starts", R.drawable.ic_tile_home) { HomeRole.openHomeSettings(context) },
             ),
         ),

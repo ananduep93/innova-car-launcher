@@ -91,7 +91,7 @@ fun SettingsScreen(
                 SettingsButton("Edit shortcuts", onEditShortcuts)
                 Note("Make Sport Launcher the Home screen. Android asks you to confirm.")
                 SettingsButton("Set as Home", onSetAsHome)
-                Note("Open the car's original home screen now. Sport Launcher stays the Home app: press HOME to come back. Same as \"Car home\" on the home screen.")
+                Note("Open the car's original home screen now. Sport Launcher stays the Home app: press HOME to come back. Same as \"Home\" at the top of the home screen.")
                 SettingsButton("Open the car's original home", { HomeRole.openStockHome(context) })
                 Note("Switch back to the original home for good: open the Home app setting and pick the stock Launcher.")
                 SettingsButton("Choose the Home app", { HomeRole.openHomeSettings(context) })
