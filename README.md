@@ -74,7 +74,7 @@ See [PLAN.md](PLAN.md) for the full plan. All six phases are built.
   to switch back to the original home for good.
 - **BACK** on the home screen does nothing, like a normal home screen. **HOME** closes any open screen.
 
-No analytics, no accounts, no Toyota logos or trademarked artwork. The internet permission is used only
+No analytics, no accounts, and no car maker's logo or other trademarked artwork ships with the app. Settings > Look > "Pick a logo" lets the owner show their own picture (for example their car's emblem) at the top left; it is copied into the app's private folder on the unit and never uploaded. The internet permission is used only
 to read this repository's public releases, to get the weather from Open-Meteo, and for the map
 pictures on the Navigation screen: those come from OpenStreetMap's tile servers, which therefore see
 roughly where the car is while that screen is open.

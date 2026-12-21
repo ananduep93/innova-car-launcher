@@ -1,5 +1,11 @@
 package com.ananduep.sportlauncher.ui.home
 
+import com.ananduep.sportlauncher.data.LocalTopBarLogo
+
+import androidx.compose.ui.graphics.FilterQuality
+
+import androidx.compose.foundation.Image
+
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -112,24 +118,32 @@ fun TopBar(
                 if (theme.showAccentLines) {
                     SlashMarks(Modifier.padding(start = 10.dp).height(height * 0.42f).width(height * 0.55f))
                 }
-            } else {
-                // Original mark (the app icon's stripes), not a car maker's logo.
-                Icon(
-                    painterResource(R.drawable.ic_launcher_foreground),
-                    contentDescription = null,
-                    tint = theme.textPrimary,
-                    modifier = Modifier.padding(start = 8.dp).size((height.value * 0.9f).coerceIn(40f, 64f).dp),
+            }
+            // The logo the user picked in Settings (none until they pick one).
+            val logo = if (showWordmark) null else LocalTopBarLogo.current
+            if (logo != null) {
+                val logoHeight = (height * 0.62f).coerceIn(28.dp, 56.dp)
+                Image(
+                    logo,
+                    contentDescription = "Logo",
+                    filterQuality = FilterQuality.High,
+                    modifier = Modifier
+                        .padding(start = 8.dp)
+                        .height(logoHeight)
+                        .width(logoHeight * (logo.width.toFloat() / logo.height.coerceAtLeast(1))),
                 )
             }
             if (onStockHome != null) {
-                Spacer(Modifier.width(14.dp))
-                Box(
-                    Modifier
-                        .width(1.dp)
-                        .height(height * 0.45f)
-                        .background(theme.textSecondary.copy(alpha = 0.5f)),
-                )
-                Spacer(Modifier.width(14.dp))
+                if (showWordmark || logo != null) {
+                    Spacer(Modifier.width(14.dp))
+                    Box(
+                        Modifier
+                            .width(1.dp)
+                            .height(height * 0.45f)
+                            .background(theme.textSecondary.copy(alpha = 0.5f)),
+                    )
+                    Spacer(Modifier.width(14.dp))
+                }
                 StockHomeButton(height = height, onClick = onStockHome)
             }
         }

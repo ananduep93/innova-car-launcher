@@ -5,6 +5,8 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import android.os.Bundle
+import com.ananduep.sportlauncher.data.LocalTopBarLogo
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
@@ -77,6 +79,19 @@ class MainActivity : ComponentActivity() {
             openAppPermissionPage()
         }
         vm.musicPermissionChanged()
+    }
+
+    /** Picks a picture for the top bar's logo (any image app or the Files app, a USB stick too). */
+    private val logoPicker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) vm.setTopBarLogo(uri)
+    }
+
+    fun pickTopBarLogo() {
+        try {
+            logoPicker.launch("image/*")
+        } catch (_: Throwable) {
+            toast("No app on this unit can pick a picture")
+        }
     }
 
     fun requestMusicPermission() {
@@ -177,7 +192,9 @@ class MainActivity : ComponentActivity() {
             val theme by vm.theme.collectAsStateWithLifecycle()
             val hideBars by vm.hideSystemBars.collectAsStateWithLifecycle()
             LaunchedEffect(hideBars) { applySystemBars(hideBars) }
+            val topBarLogo by vm.topBarLogo.collectAsStateWithLifecycle()
             SportLauncherTheme(theme = theme) {
+                CompositionLocalProvider(LocalTopBarLogo provides topBarLogo) {
                 LauncherApp(
                     vm,
                     onSetAsHome = ::requestHomeRole,
@@ -186,7 +203,9 @@ class MainActivity : ComponentActivity() {
                     onOpenLocationSettings = ::openLocationSettings,
                     onOpenNotificationAccess = ::openNotificationAccess,
                     onRequestMusicPermission = ::requestMusicPermission,
+                    onPickTopBarLogo = ::pickTopBarLogo,
                 )
+                }
             }
         }
     }
@@ -262,6 +281,7 @@ private fun LauncherApp(
     onOpenLocationSettings: () -> Unit,
     onOpenNotificationAccess: () -> Unit,
     onRequestMusicPermission: () -> Unit,
+    onPickTopBarLogo: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val screen by vm.screen.collectAsStateWithLifecycle()
@@ -281,6 +301,7 @@ private fun LauncherApp(
     val hideBars by vm.hideSystemBars.collectAsStateWithLifecycle()
     val speedWarn by vm.speedWarnKmh.collectAsStateWithLifecycle()
     val weatherState by vm.weather.state.collectAsStateWithLifecycle()
+    val topBarLogo by vm.topBarLogo.collectAsStateWithLifecycle()
 
     /** Opens the car's own app behind a tile (phone, sound, navigation...). */
     fun tileOpen(id: String): Boolean {
@@ -459,6 +480,7 @@ private fun LauncherApp(
                     theme = theme,
                     locationOn = speedState.status != GpsStatus.NoPermission && !speedState.locationOff,
                     openTile = ::tileOpen,
+                    onPickTopBarLogo = onPickTopBarLogo,
                 ),
                 onDock = onDock,
             )
@@ -528,6 +550,9 @@ private fun LauncherApp(
                     hideSystemBars = hideBars,
                     onHideSystemBars = vm::setHideSystemBars,
                     showPackageNames = debug,
+                    hasTopBarLogo = topBarLogo != null,
+                    onPickTopBarLogo = onPickTopBarLogo,
+                    onClearTopBarLogo = vm::clearTopBarLogo,
                     onShowPackageNames = vm::setDebugPackages,
                     onBack = vm::goHome,
                 )

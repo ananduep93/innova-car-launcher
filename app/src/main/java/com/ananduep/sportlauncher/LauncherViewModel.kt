@@ -1,5 +1,9 @@
 package com.ananduep.sportlauncher
 
+import com.ananduep.sportlauncher.data.TopBarLogo
+
+import android.net.Uri
+
 import android.app.Application
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -88,6 +92,32 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         updates.isMoving = movingCheck
+    }
+
+    /** Picture at the left of the top bar, picked by the user (null = none). */
+    private val _topBarLogo = MutableStateFlow<ImageBitmap?>(null)
+    val topBarLogo: StateFlow<ImageBitmap?> = _topBarLogo.asStateFlow()
+
+    init {
+        viewModelScope.launch { _topBarLogo.value = withContext(Dispatchers.IO) { TopBarLogo.load(app) } }
+    }
+
+    fun setTopBarLogo(uri: Uri) {
+        viewModelScope.launch {
+            val app = getApplication<Application>()
+            val ok = withContext(Dispatchers.IO) { TopBarLogo.save(app, uri) }
+            if (ok) {
+                _topBarLogo.value = withContext(Dispatchers.IO) { TopBarLogo.load(app) }
+                app.toast("Logo set")
+            } else {
+                app.toast("That file is not a picture the unit can read")
+            }
+        }
+    }
+
+    fun clearTopBarLogo() {
+        TopBarLogo.clear(getApplication())
+        _topBarLogo.value = null
     }
 
     /** In-app screen explaining Notification access. Shown only when the user taps the bar's hint. */
