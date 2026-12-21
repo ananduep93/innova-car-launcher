@@ -210,7 +210,7 @@ fun TopBar(
     }
 }
 
-/** Small "Car home" pill: opens the car's original home screen (see HomeRole.openStockHome). */
+/** Small "Home" pill: opens the car's original home screen (see HomeRole.openStockHome). */
 @Composable
 private fun StockHomeButton(height: Dp, onClick: () -> Unit) {
     val theme = LocalAppTheme.current
@@ -233,7 +233,7 @@ private fun StockHomeButton(height: Dp, onClick: () -> Unit) {
             )
             Spacer(Modifier.width(6.dp))
             Text(
-                "Car home",
+                "Home",
                 color = theme.textPrimary,
                 fontSize = 15.sp,
                 fontStyle = FontStyle.Italic,

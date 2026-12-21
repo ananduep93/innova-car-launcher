@@ -39,9 +39,10 @@ private const val MUSIC_ID = "music"
 private val ROW_ORDER = listOf("carplay", "radio", "phone", "sound")
 
 /**
- * Home (0.7.0 design): top bar with Car home, then the speed dial (left), big clock, date and
- * weather (middle) and the volume dial (right); a Navigation bar and a Music bar; and the dock of
- * shortcuts (Apps, Audio, the other tiles, Settings). Long-press a bar or shortcut to change it.
+ * Home (0.9.0, the CAR HOME design): top bar with Home and the clock; a slanted Navigation card,
+ * one big round speedometer and a slanted Music card; and the dock of shortcuts (Apps, CarPlay,
+ * Radio, Phone, Sound, Settings). Long-press a card or shortcut to change it. Audio sources moved
+ * to Settings > Audio; the volume is on the Now Playing screen.
  */
 @Composable
 fun HomeScreen(
@@ -78,7 +79,6 @@ fun HomeScreen(
         .sortedBy { ROW_ORDER.indexOf(it.id).let { i -> if (i < 0) Int.MAX_VALUE else i } }
     val shortcuts = buildList {
         add(Shortcut("Apps", R.drawable.ic_apps, onAllApps))
-        add(Shortcut("Audio", R.drawable.ic_tile_music, onAudio))
         rowTiles.forEach { t -> add(Shortcut(t.label, t.iconRes, { onTileClick(t) }, { onTileLongPress(t) })) }
         add(Shortcut("Settings", R.drawable.ic_tile_settings, onSettingsShortcut))
     }
@@ -90,12 +90,10 @@ fun HomeScreen(
                 .windowInsetsPadding(WindowInsets.safeDrawing),
         ) {
             val compact = maxHeight < CompactHeight
-            val topBar = if (compact) 46.dp else (maxHeight * 0.095f).coerceIn(54.dp, 80.dp)
-            val bars = if (compact) 56.dp else (maxHeight * 0.13f).coerceIn(70.dp, 104.dp)
-            val dock = if (compact) 74.dp else (maxHeight * 0.18f).coerceIn(96.dp, 150.dp)
+            val topBar = if (compact) 46.dp else (maxHeight * 0.11f).coerceIn(54.dp, 84.dp)
+            val dock = if (compact) 74.dp else (maxHeight * 0.2f).coerceIn(96.dp, 160.dp)
             val pad = (maxWidth * 0.016f).coerceIn(8.dp, 24.dp)
             val gap = if (compact) 6.dp else (maxHeight * 0.02f).coerceIn(8.dp, 16.dp)
-            val barInset = maxWidth * 0.1f
             Column(
                 Modifier
                     .fillMaxSize()
@@ -105,17 +103,34 @@ fun HomeScreen(
                 TopBar(
                     height = topBar,
                     centerLabel = null,
-                    showClock = false,
+                    showClock = true,
                     showWordmark = false,
                     onStockHome = onStockHome,
+                    onClockLongPress = onOpenSettings,
+                    updateBadge = updateAvailable,
                 )
+                // CAR HOME design: Navigation card, round speedometer, Music card.
                 Row(
                     Modifier
                         .weight(1f)
                         .fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(gap),
+                    horizontalArrangement = Arrangement.spacedBy(gap * 1.5f),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    SpeedDial(
+                    val cardHeight = Modifier.fillMaxHeight(0.86f)
+                    if (nav != null) {
+                        NavigationCard(
+                            label = nav.label,
+                            weather = weather,
+                            onOpen = { onTileClick(nav) },
+                            onLongPress = { onTileLongPress(nav) },
+                            compact = compact,
+                            modifier = Modifier.weight(1f).then(cardHeight),
+                        )
+                    } else {
+                        Spacer(Modifier.weight(1f))
+                    }
+                    RoundSpeedometer(
                         speed = speed,
                         maxValue = gaugeMax,
                         unitLabel = speedUnitLabel.lowercase(),
@@ -123,49 +138,10 @@ fun HomeScreen(
                         hint = gaugeHint,
                         onClick = onGaugeClick,
                         warning = speedWarning,
-                        compact = compact,
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight(),
+                        modifier = Modifier.weight(1.25f).fillMaxHeight(),
                     )
-                    HomeCenter(
-                        weather = weather,
-                        onWeatherClick = onWeatherClick,
-                        onClockLongPress = onOpenSettings,
-                        updateBadge = updateAvailable,
-                        compact = compact,
-                        modifier = Modifier
-                            .weight(1.05f)
-                            .fillMaxHeight(),
-                    )
-                    VolumeDial(
-                        volume = volume,
-                        onStep = onVolumeStep,
-                        compact = compact,
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight(),
-                    )
-                }
-                Row(
-                    Modifier
-                        .height(bars)
-                        .fillMaxWidth()
-                        .padding(horizontal = barInset),
-                    horizontalArrangement = Arrangement.spacedBy(gap * 2),
-                ) {
-                    if (nav != null) {
-                        NavigationBar(
-                            tile = nav,
-                            onOpen = { onTileClick(nav) },
-                            onLongPress = { onTileLongPress(nav) },
-                            compact = compact,
-                            modifier = Modifier.weight(1f).fillMaxHeight(),
-                        )
-                    }
                     if (music != null) {
-                        MusicBar(
-                            tile = music,
+                        MusicCard(
                             nowPlaying = nowPlaying,
                             onOpen = onNowPlayingClick,
                             onLongPress = { onTileLongPress(music) },
@@ -173,8 +149,10 @@ fun HomeScreen(
                             onPlayPause = onPlayPause,
                             onNext = onNext,
                             compact = compact,
-                            modifier = Modifier.weight(1.25f).fillMaxHeight(),
+                            modifier = Modifier.weight(1f).then(cardHeight),
                         )
+                    } else {
+                        Spacer(Modifier.weight(1f))
                     }
                 }
                 Box(Modifier.height(dock).fillMaxWidth()) {

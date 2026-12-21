@@ -47,6 +47,7 @@ class ScreenshotTest {
     private val sizes = listOf(
         "car-1280x720-mdpi" to "w1280dp-h720dp-land-mdpi",
         "car-1280x720-hdpi" to "w853dp-h480dp-land-hdpi",
+        "car-1024x600-mdpi" to "w1024dp-h600dp-land-mdpi",
         "phone-2400x1080" to "w800dp-h360dp-land-xxhdpi",
     )
 

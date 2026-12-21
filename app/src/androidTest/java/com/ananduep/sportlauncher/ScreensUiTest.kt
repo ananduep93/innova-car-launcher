@@ -77,9 +77,8 @@ class ScreensUiTest {
         shot("01-home-first-start")
         closePrompts()
         shot("02-home")
-        tapDescription("Volume up")
-        tapDescription("Volume down")
-        shot("03-home-after-volume")
+        tapDescription("Play or pause")
+        shot("03-home-after-play")
     }
 
     @Test
