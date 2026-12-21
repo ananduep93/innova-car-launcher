@@ -199,21 +199,22 @@ fun NavigationCard(
                 Text(
                     dateFormat.format(Date(now)),
                     color = theme.textPrimary,
-                    fontSize = (h.value * 0.085f).coerceIn(13f, 28f).sp,
+                    fontSize = (h.value * 0.075f).coerceIn(12f, 26f).sp,
                     maxLines = 1,
+                    softWrap = false,
                     modifier = Modifier.weight(1f),
                 )
                 if (weather.hasData) {
                     WeatherIcon(
                         weatherKind(weather.code ?: 0),
                         weather.isDay,
-                        Modifier.size((h.value * 0.11f).coerceIn(16f, 34f).dp),
+                        Modifier.size((h.value * 0.09f).coerceIn(14f, 28f).dp),
                     )
                     Spacer(Modifier.width(4.dp))
                     Text(
                         "${weather.tempC}°",
                         color = theme.textPrimary,
-                        fontSize = (h.value * 0.075f).coerceIn(12f, 24f).sp,
+                        fontSize = (h.value * 0.07f).coerceIn(11f, 24f).sp,
                         maxLines = 1,
                     )
                 }
@@ -259,7 +260,12 @@ private fun NavArrow(modifier: Modifier) {
         val light = Path().apply { moveTo(tip.x, tip.y); lineTo(left.x, left.y); lineTo(notch.x, notch.y); close() }
         val dark = Path().apply { moveTo(tip.x, tip.y); lineTo(notch.x, notch.y); lineTo(right.x, right.y); close() }
         if (theme.glowAlpha > 0f) {
-            drawCircle(theme.accent.copy(alpha = 0.18f * theme.glowAlpha), s * 0.42f, Offset(c.x, c.y - s * 0.02f))
+            val gc = Offset(c.x, c.y - s * 0.02f)
+            drawCircle(
+                Brush.radialGradient(listOf(theme.accent.copy(alpha = 0.30f * theme.glowAlpha), Color.Transparent), center = gc, radius = s * 0.5f),
+                s * 0.5f,
+                gc,
+            )
         }
         drawPath(light, Brush.linearGradient(listOf(Color.White, theme.accent), start = tip, end = left))
         drawPath(dark, Brush.linearGradient(listOf(theme.accent, theme.accent.copy(alpha = 0.55f)), start = tip, end = right))
@@ -432,11 +438,11 @@ fun RoundSpeedometer(
             val step = speedStep(maxValue)
             val majors = (maxValue / step).coerceAtLeast(1)
             val ticks = majors * 5
-            val tickR = outer - 14.dp.toPx()
+            val tickR = outer - outer * 0.07f - 6.dp.toPx()
             for (i in 0..ticks) {
                 val a = start + sweep * i / ticks
                 val major = i % 5 == 0
-                val len = (if (major) 16.dp else 8.dp).toPx()
+                val len = (if (major) outer * 0.085f else outer * 0.04f)
                 drawLine(
                     if (major) theme.textPrimary else theme.gaugeTick,
                     onCircle(c, tickR, a),
@@ -458,11 +464,11 @@ fun RoundSpeedometer(
             // Numbers.
             val style = TextStyle(
                 color = theme.textPrimary,
-                fontSize = (r * 0.13f).coerceIn(12f, 34f).sp,
+                fontSize = (r * 0.12f).coerceIn(10f, 34f).sp,
                 fontWeight = FontWeight.Bold,
                 fontStyle = FontStyle.Italic,
             )
-            val labelR = tickR - 16.dp.toPx() - outer * 0.13f
+            val labelR = tickR - outer * 0.085f - outer * 0.14f
             for (i in 0..majors) {
                 val v = i * step
                 val a = start + sweep * v / maxValue
@@ -471,7 +477,7 @@ fun RoundSpeedometer(
                 drawText(layout, topLeft = Offset(p.x - layout.size.width / 2f, p.y - layout.size.height / 2f))
             }
             // Inner ring.
-            val innerR = outer * 0.47f
+            val innerR = outer * 0.40f
             drawCircle(theme.background.copy(alpha = 0.8f), innerR, c)
             drawCircle(theme.accent.copy(alpha = 0.45f), innerR, c, style = Stroke(1.5.dp.toPx()))
             // Notch at the bottom of the bezel, like the picture.
@@ -491,12 +497,12 @@ fun RoundSpeedometer(
                 painterResource(R.drawable.ic_satellite),
                 contentDescription = null,
                 tint = if (status == GpsStatus.Fix) theme.textPrimary else theme.textSecondary,
-                modifier = Modifier.size((r * 0.11f).coerceIn(14f, 30f).dp),
+                modifier = Modifier.size((r * 0.10f).coerceIn(11f, 28f).dp),
             )
             Text(
                 "GPS",
                 color = if (status == GpsStatus.Fix) theme.textPrimary else theme.textSecondary,
-                fontSize = (r * 0.065f).coerceIn(9f, 18f).sp,
+                fontSize = (r * 0.06f).coerceIn(8f, 18f).sp,
                 fontWeight = FontWeight.Medium,
             )
             GlowLine(Modifier.width((r * 0.55f).dp).padding(vertical = 2.dp))
@@ -507,16 +513,16 @@ fun RoundSpeedometer(
                     speed == null -> theme.textSecondary.copy(alpha = 0.6f)
                     else -> theme.textPrimary
                 },
-                fontSize = (r * 0.36f).coerceIn(28f, 110f).sp,
+                fontSize = (r * 0.30f).coerceIn(24f, 100f).sp,
                 fontWeight = FontWeight.Bold,
                 fontStyle = FontStyle.Italic,
                 maxLines = 1,
-                lineHeight = (r * 0.38f).coerceIn(30f, 116f).sp,
+                lineHeight = (r * 0.32f).coerceIn(26f, 104f).sp,
             )
             Text(
                 unitLabel,
                 color = theme.textPrimary,
-                fontSize = (r * 0.09f).coerceIn(12f, 28f).sp,
+                fontSize = (r * 0.08f).coerceIn(10f, 26f).sp,
                 maxLines = 1,
             )
             val line = hint ?: when (status) {
