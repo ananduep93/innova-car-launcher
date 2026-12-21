@@ -38,8 +38,8 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ContentScale
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -115,7 +115,7 @@ private fun SlantCard(
     onClick: () -> Unit,
     onLongClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
-    content: @Composable BoxScope.(skew: Dp) -> Unit,
+    content: @Composable BoxScope.(skew: Dp, height: Dp) -> Unit,
 ) {
     val theme = LocalAppTheme.current
     val interaction = remember { MutableInteractionSource() }
@@ -133,7 +133,7 @@ private fun SlantCard(
                 onClick = onClick,
             ),
     ) {
-        content(maxWidth * 0.10f)
+        content(maxWidth * 0.10f, maxHeight)
     }
 }
 
@@ -188,8 +188,7 @@ fun NavigationCard(
     val (now, _) = rememberMinuteClock()
     val locale = Locale.getDefault()
     val dateFormat = remember(locale) { SimpleDateFormat("EEE, MMM d", locale) }
-    SlantCard(leanRight = true, label = "Open $label", onClick = onOpen, onLongClick = onLongPress, modifier = modifier) { skew ->
-        val h = maxHeight
+    SlantCard(leanRight = true, label = "Open $label", onClick = onOpen, onLongClick = onLongPress, modifier = modifier) { skew, h ->
         Column(
             Modifier
                 .fillMaxSize()
@@ -283,8 +282,7 @@ fun MusicCard(
     modifier: Modifier = Modifier,
 ) {
     val theme = LocalAppTheme.current
-    SlantCard(leanRight = false, label = "Show now playing", onClick = onOpen, onLongClick = onLongPress, modifier = modifier) { skew ->
-        val h = maxHeight
+    SlantCard(leanRight = false, label = "Show now playing", onClick = onOpen, onLongClick = onLongPress, modifier = modifier) { skew, h ->
         Column(
             Modifier
                 .fillMaxSize()
